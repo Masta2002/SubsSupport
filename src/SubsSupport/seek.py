@@ -26,48 +26,15 @@ import traceback
 import zipfile
 
 try:
-    from .seekers import _, SubtitlesDownloadError, SubtitlesSearchError, \
-        SubtitlesErrors, SubtitlesmoraSeeker, SubtitlecatSeeker, OpenSubtitles2Seeker, TitulkyComSeeker, \
-        Subf2mSeeker, LocalDriveSeeker, IndexsubtitleSeeker, MoviesubtitlesSeeker, Sub_Scene_comSeeker, SubdlSeeker, \
-        TitloviSeeker, PrijevodiOnlineSeeker, MySubsSeeker, SubsourceSeeker, YtssubsSeeker, JustsubtitlesSeeker, WyzieSeeker, \
-        OpenSubtitlesOrgSeeker, StremioOSSeeker, GestdownSeeker
+    from .seekers import SUBTITLES_SEEKERS, SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError, _
     from .seekers.seeker import BaseSeeker
-    from .seekers.utilities import languageTranslate, langToCountry, \
-        getCompressedFileType, detectSearchParams
+    from .seekers.utilities import detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
     from .utils import SimpleLogger
 except (ValueError, ImportError):  # searchsubs.py runs seek.py as a top-level module in its own process
-    from seekers import _, SubtitlesDownloadError, SubtitlesSearchError, \
-        SubtitlesErrors, SubtitlesmoraSeeker, SubtitlecatSeeker, OpenSubtitles2Seeker, TitulkyComSeeker, \
-        Subf2mSeeker, LocalDriveSeeker, IndexsubtitleSeeker, MoviesubtitlesSeeker, Sub_Scene_comSeeker, SubdlSeeker, \
-        TitloviSeeker, PrijevodiOnlineSeeker, MySubsSeeker, SubsourceSeeker, YtssubsSeeker, JustsubtitlesSeeker, WyzieSeeker, \
-        OpenSubtitlesOrgSeeker, StremioOSSeeker, GestdownSeeker
+    from seekers import SUBTITLES_SEEKERS, SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError, _
     from seekers.seeker import BaseSeeker
-    from seekers.utilities import languageTranslate, langToCountry, \
-        getCompressedFileType, detectSearchParams
+    from seekers.utilities import detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
     from utils import SimpleLogger
-
-
-SUBTITLES_SEEKERS = []
-SUBTITLES_SEEKERS.append(LocalDriveSeeker)
-SUBTITLES_SEEKERS.append(SubsourceSeeker)
-SUBTITLES_SEEKERS.append(SubdlSeeker)
-SUBTITLES_SEEKERS.append(OpenSubtitles2Seeker)
-SUBTITLES_SEEKERS.append(WyzieSeeker)
-SUBTITLES_SEEKERS.append(OpenSubtitlesOrgSeeker)
-SUBTITLES_SEEKERS.append(StremioOSSeeker)
-SUBTITLES_SEEKERS.append(GestdownSeeker)
-SUBTITLES_SEEKERS.append(SubtitlesmoraSeeker)
-SUBTITLES_SEEKERS.append(YtssubsSeeker)
-SUBTITLES_SEEKERS.append(JustsubtitlesSeeker)
-SUBTITLES_SEEKERS.append(IndexsubtitleSeeker)
-SUBTITLES_SEEKERS.append(MoviesubtitlesSeeker)
-SUBTITLES_SEEKERS.append(SubtitlecatSeeker)
-SUBTITLES_SEEKERS.append(Sub_Scene_comSeeker)
-SUBTITLES_SEEKERS.append(Subf2mSeeker)
-# my-subs.co / my-subs.net are down (Cloudflare 522 since 12/2026), add MySubsSeeker again when they are back
-SUBTITLES_SEEKERS.append(TitulkyComSeeker)
-SUBTITLES_SEEKERS.append(TitloviSeeker)
-SUBTITLES_SEEKERS.append(PrijevodiOnlineSeeker)
 
 
 class ErrorSeeker(BaseSeeker):
@@ -205,6 +172,7 @@ class SubsSeeker(object):
         self.seekers = []
         providers = providers or SUBTITLES_SEEKERS
         for seeker in providers:
+            seeker.loadModule()
             provider_id = seeker.id
             default_settings = seeker.default_settings
             default_settings['enabled'] = {'type': 'yesno', 'default': True, 'label': _('Enabled'), 'pos': -1}

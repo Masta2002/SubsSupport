@@ -35,4 +35,13 @@ language.addCallback(localeInit)
 
 __version__ = "2.2.0"
 
-from .subtitles import SubsSupport, SubsSupportStatus, initSubsSettings  # noqa: E402, F401
+
+def __getattr__(name):
+	# Other plugins (MediaPlayer2, KodiExt) import these names from the package: loaded on first use, not at the start.
+	if name == "initSubsSettings":
+		from .settings import initSubsSettings
+		return initSubsSettings
+	if name in ("SubsSupport", "SubsSupportStatus"):
+		from . import subtitles
+		return getattr(subtitles, name)
+	raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -10,7 +10,7 @@ test = os.path.dirname(os.path.realpath(__file__))
 LIVE = os.environ.get('SUBSSUPPORT_LIVE')  # tests against the real sites only when set
 sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 
-from seekers.seeker import BaseSeeker, SubtitlesSearchError, SubtitlesDownloadError, SubtitlesErrors
+from seekers.seeker import BaseSeeker, SubtitlesSearchError, SubtitlesErrors
 from seek import SubsSeeker
 
 
@@ -155,11 +155,11 @@ class TestSeekerDownload(unittest.TestCase):
         remove_files_in_dir(self.video_path)
         try:
             shutil.copyfile(os.path.join(test, 'utilsfiles', 'rarfile'), ArchiveDownloadSeeker.subpath)
-        except:
+        except Exception:
             pass
         try:
             shutil.copyfile(os.path.join(test, 'subfiles', 'test_microdvd.txt'), NotArchiveDownloadSeeker.subpath)
-        except:
+        except Exception:
             pass
         providers = [ArchiveDownloadSeeker, NotArchiveDownloadSeeker]
         self.seeker = SubsSeeker(self.download_path, self.temp_path, captcha_cb, delay_cb, message_cb, debug=True, providers=providers)

@@ -3,6 +3,7 @@ Created on Feb 10, 2014
 
 @author: marko
 '''
+from importlib import import_module
 import os
 
 from .seeker import BaseSeeker, SubtitlesErrors, SubtitlesSearchError
@@ -12,9 +13,21 @@ from . import _
 
 
 class XBMCSubtitlesAdapter(BaseSeeker):
-    module = None
+    package = None  # folder of the provider
+    module = None  # its service.py, see loadModule
+    error = None
+
+    @classmethod
+    def loadModule(cls):
+        """Imports the provider on first use, the classes alone are loaded at the start of enigma2 (settings)."""
+        if cls.module is None and cls.error is None:
+            try:
+                cls.module = import_module(".%s.service" % cls.package, __package__)
+            except ImportError as e:  # a missing python package, shown in the provider list
+                cls.error = e
 
     def __init__(self, tmp_path, download_path, settings=None, settings_provider=None, captcha_cb=None, delay_cb=None, message_cb=None):
+        self.loadModule()
         assert self.module is not None, 'you have to provide xbmc-subtitles module'
         logo = os.path.join(os.path.dirname(self.module.__file__), 'logo.png')
         BaseSeeker.__init__(self, tmp_path, download_path, settings, settings_provider, logo)
@@ -114,33 +127,17 @@ class XBMCSubtitlesAdapter(BaseSeeker):
             pass
 
 
-try:
-    from .Subtitlecat import subtitlecat
-except ImportError as e:
-    subtitlecat = e
-
-
 class SubtitlecatSeeker(XBMCSubtitlesAdapter):
     id = 'subtitlecat'
-    module = subtitlecat
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Subtitlecat'
     provider_name = 'Subtitlecat'
     supported_langs = allLang()
     default_settings = {}
 
 
-try:
-    from .Ytssubs import ytssubs
-except ImportError as e:
-    ytssubs = e
-
-
 class YtssubsSeeker(XBMCSubtitlesAdapter):
     id = 'ytssubs'
-    module = ytssubs
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Ytssubs'
     provider_name = 'Ytssubs'
     supported_langs = allLang()
     default_settings = {}
@@ -148,17 +145,9 @@ class YtssubsSeeker(XBMCSubtitlesAdapter):
     tvshow_search = False
 
 
-try:
-    from .Justsubtitles import justsubtitles
-except ImportError as e:
-    justsubtitles = e
-
-
 class JustsubtitlesSeeker(XBMCSubtitlesAdapter):
     id = 'justsubtitles'
-    module = justsubtitles
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Justsubtitles'
     provider_name = 'JustSubtitles'
     supported_langs = ['en', 'ar', 'de', 'it', 'id', 'ja', 'ko']
     default_settings = {}
@@ -166,81 +155,41 @@ class JustsubtitlesSeeker(XBMCSubtitlesAdapter):
     tvshow_search = False
 
 
-try:
-    from .LocalDrive import localdrive
-except ImportError as e:
-    localdrive = e
-
-
 class LocalDriveSeeker(XBMCSubtitlesAdapter):
-    module = localdrive
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'LocalDrive'
     id = 'localdrive'
     provider_name = 'LocalDrive'
     supported_langs = allLang()
     default_settings = {'LocalSearchPath': {'label': _("Search Path"), 'type': 'directory', 'default': "/media/hdd/subs", 'pos': 0}}
 
 
-try:
-    from .Subf2m import subf2m
-except ImportError as e:
-    subf2m = e
-
-
 class Subf2mSeeker(XBMCSubtitlesAdapter):
     id = 'subf2m'
-    module = subf2m
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Subf2m'
     provider_name = 'Subf2m'
     supported_langs = allLang()
     default_settings = {}
 
 
-try:
-    from .Sub_Scene_com import sub_scene_com
-except ImportError as e:
-    sub_scene_com = e
-
-
 class Sub_Scene_comSeeker(XBMCSubtitlesAdapter):
     id = 'sub_scene_com'
-    module = sub_scene_com
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Sub_Scene_com'
     provider_name = 'Sub_Scene_com'
     supported_langs = allLang()
     default_settings = {}
 
 
-try:
-    from .Subsource import subsource
-except ImportError as e:
-    subsource = e
-
-
 class SubsourceSeeker(XBMCSubtitlesAdapter):
     id = 'subsource'
-    module = subsource
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Subsource'
     provider_name = 'Subsource'
     supported_langs = allLang()
     default_settings = {'SubSource_API_KEY': {'label': _("API key"), 'type': 'password', 'default': '', 'pos': 0}}
     required_settings = ('SubSource_API_KEY',)
 
 
-try:
-    from .OpenSubtitles2 import opensubtitles2
-except ImportError as e:
-    opensubtitles2 = e
-
-
 class OpenSubtitles2Seeker(XBMCSubtitlesAdapter):
-    module = opensubtitles2
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'OpenSubtitles2'
     id = 'opensubtitles.com'
     provider_name = 'OpenSubtitles.com'
     supported_langs = allLang()
@@ -252,16 +201,8 @@ class OpenSubtitles2Seeker(XBMCSubtitlesAdapter):
     required_settings = ('OpenSubtitles_API_KEY',)
 
 
-try:
-    from .Subdl import subdl
-except ImportError as ie:
-    subdl = ie
-
-
 class SubdlSeeker(XBMCSubtitlesAdapter):
-    module = subdl
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Subdl'
     id = 'subdl.com'
     provider_name = 'Subdl'
     supported_langs = allLang()
@@ -269,16 +210,8 @@ class SubdlSeeker(XBMCSubtitlesAdapter):
     required_settings = ('Subdl_API_KEY',)
 
 
-try:
-    from .Wyzie import wyzie
-except ImportError as e:
-    wyzie = e
-
-
 class WyzieSeeker(XBMCSubtitlesAdapter):
-    module = wyzie
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Wyzie'
     id = 'wyzie'
     provider_name = 'Wyzie Subs'
     supported_langs = allLang()
@@ -286,16 +219,8 @@ class WyzieSeeker(XBMCSubtitlesAdapter):
     required_settings = ('Wyzie_API_KEY',)
 
 
-try:
-    from .OpenSubtitlesOrg import opensubtitlesorg
-except ImportError as e:
-    opensubtitlesorg = e
-
-
 class OpenSubtitlesOrgSeeker(XBMCSubtitlesAdapter):
-    module = opensubtitlesorg
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'OpenSubtitlesOrg'
     id = 'opensubtitles.org'
     provider_name = 'OpenSubtitles.org'
     supported_langs = allLang()
@@ -305,32 +230,16 @@ class OpenSubtitlesOrgSeeker(XBMCSubtitlesAdapter):
     }
 
 
-try:
-    from .StremioOS import stremioos
-except ImportError as e:
-    stremioos = e
-
-
 class StremioOSSeeker(XBMCSubtitlesAdapter):
-    module = stremioos
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'StremioOS'
     id = 'opensubtitles.stremio'
     provider_name = 'OpenSubtitles (Stremio)'
     supported_langs = allLang()
     default_settings = {}
 
 
-try:
-    from .Gestdown import gestdown
-except ImportError as e:
-    gestdown = e
-
-
 class GestdownSeeker(XBMCSubtitlesAdapter):
-    module = gestdown
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Gestdown'
     id = 'gestdown'
     provider_name = 'Gestdown (Addic7ed)'
     supported_langs = ['en', 'fr', 'de', 'es', 'it', 'pt', 'pt-br', 'nl', 'pl', 'ro', 'el', 'hu', 'cs', 'sk', 'sv', 'da', 'no',
@@ -340,16 +249,8 @@ class GestdownSeeker(XBMCSubtitlesAdapter):
     tvshow_search = True
 
 
-try:
-    from .Subtitlesmora import subtitlesmora
-except ImportError as e:
-    subtitlesmora = e
-
-
 class SubtitlesmoraSeeker(XBMCSubtitlesAdapter):
-    module = subtitlesmora
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Subtitlesmora'
     id = 'archive.org'
     provider_name = 'Subtitlesmora'
     supported_langs = ['ar']
@@ -358,16 +259,8 @@ class SubtitlesmoraSeeker(XBMCSubtitlesAdapter):
     tvshow_search = True
 
 
-try:
-    from .Titlovi import titlovi
-except ImportError as e:
-    titlovi = e
-
-
 class TitloviSeeker(XBMCSubtitlesAdapter):
-    module = titlovi
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Titlovi'
     id = 'titlovi'
     provider_name = 'Titlovi'
     supported_langs = ['bs', 'hr', 'en', 'mk', 'sr', 'sl']
@@ -378,16 +271,8 @@ class TitloviSeeker(XBMCSubtitlesAdapter):
     tvshow_search = True
 
 
-try:
-    from .PrijevodiOnline import prijevodionline
-except ImportError as e:
-    prijevodionline = e
-
-
 class PrijevodiOnlineSeeker(XBMCSubtitlesAdapter):
-    module = prijevodionline
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'PrijevodiOnline'
     id = 'prijevodionline'
     provider_name = 'Prijevodi-Online'
     supported_langs = ['bs', 'hr', 'sr', 'mk', 'en']
@@ -397,32 +282,16 @@ class PrijevodiOnlineSeeker(XBMCSubtitlesAdapter):
     tvshow_search = True
 
 
-try:
-    from .MySubs import mysubs
-except ImportError as ie:
-    mysubs = ie
-
-
 class MySubsSeeker(XBMCSubtitlesAdapter):
     id = 'mysubs'
-    module = mysubs
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'MySubs'
     provider_name = 'Mysubs'
     supported_langs = allLang()
     default_settings = {}
 
 
-try:
-    from .Titulky import titulkycom
-except ImportError as e:
-    titulkycom = e
-
-
 class TitulkyComSeeker(XBMCSubtitlesAdapter):
-    module = titulkycom
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Titulky'
     id = 'titulky.com'
     provider_name = 'Titulky.com'
     supported_langs = ['sk', 'cs']
@@ -430,17 +299,9 @@ class TitulkyComSeeker(XBMCSubtitlesAdapter):
                         'Titulkypass': {'label': _("Password"), 'type': 'password', 'default': "", 'pos': 1}, }
 
 
-try:
-    from .Moviesubtitles import moviesubtitles
-except ImportError as e:
-    moviesubtitles = e
-
-
 class MoviesubtitlesSeeker(XBMCSubtitlesAdapter):
     id = 'moviesubtitles'
-    module = moviesubtitles
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Moviesubtitles'
     provider_name = 'Moviesubtitles.org'
     supported_langs = ['en', 'fr', 'de', 'es', 'it', 'pl', 'ru', 'uk', 'hu', 'tr', 'el', 'ar', 'pt-br']
     default_settings = {}
@@ -448,17 +309,9 @@ class MoviesubtitlesSeeker(XBMCSubtitlesAdapter):
     tvshow_search = False
 
 
-try:
-    from .Indexsubtitle import indexsubtitle
-except ImportError as e:
-    indexsubtitle = e
-
-
 class IndexsubtitleSeeker(XBMCSubtitlesAdapter):
     id = 'indexsubtitle'
-    module = indexsubtitle
-    if isinstance(module, Exception):
-        error, module = module, None
+    package = 'Indexsubtitle'
     provider_name = 'Indexsubtitle.cc'
     supported_langs = allLang()
     default_settings = {}

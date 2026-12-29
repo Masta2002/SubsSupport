@@ -5,6 +5,9 @@ builtins = ["_", "ngettext", "pgettext"]
 select = ["E","F","W"]
 ignore = ["W191","E501"]
 
+[tool.ruff.lint.per-file-ignores]
+"test/*" = ["E402"]
+
 [tool.isort]
 profile = "black"
 line_length = 1000

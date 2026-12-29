@@ -12,7 +12,7 @@ from Components.Label import Label
 from Components.MenuList import MenuList
 from Components.MultiContent import MultiContentEntryText
 from Components.Sources.StaticText import StaticText
-from Components.config import config, configfile, ConfigOnOff, ConfigSubsection, ConfigText
+from Components.config import config, configfile
 from Screens.HelpMenu import HelpableScreen
 from Screens.MessageBox import MessageBox
 from Screens.MinuteInput import MinuteInput
@@ -26,21 +26,8 @@ from .e2_utils import getFps, fps_float, getDesktopSize, scaled
 from .parsers.baseparser import ParseError
 from .process import LoadError, DecodeError, ParserNotFoundError
 from .utils import ChannelDelayStore
-from .subtitles import SubsChooser, initSubsSettings, SubsScreen, \
-    SubsLoader, PARSERS, ALL_LANGUAGES_ENCODINGS, ENCODINGS, \
-    SubsSetupExternal, warningMessage
-
-config.plugins.subsSupport = ConfigSubsection()
-config.plugins.subsSupport.dvb = ConfigSubsection()
-config.plugins.subsSupport.dvb.autoSync = ConfigOnOff(default=True)
-config.plugins.subsSupport.dvb.fpsDriftEnable = ConfigOnOff(default=False)
-config.plugins.subsSupport.dvb.savedDelay = ConfigOnOff(default=True)
-
-config.plugins.subsSupport.dvb.fpsRatio_23_976 = ConfigText(default="1.0000", fixed_size=False)
-config.plugins.subsSupport.dvb.fpsRatio_24_000 = ConfigText(default="1.0000", fixed_size=False)
-config.plugins.subsSupport.dvb.fpsRatio_25_000 = ConfigText(default="1.0000", fixed_size=False)
-config.plugins.subsSupport.dvb.fpsRatio_29_970 = ConfigText(default="1.0000", fixed_size=False)
-config.plugins.subsSupport.dvb.fpsRatio_30_000 = ConfigText(default="1.0000", fixed_size=False)
+from .settings import ALL_LANGUAGES_ENCODINGS, ENCODINGS, initSubsSettings
+from .subtitles import PARSERS, SubsChooser, SubsLoader, SubsScreen, SubsSetupExternal, warningMessage
 
 # video fps as returned by getFps(validOnly=True) -> drift ratio override
 FPS_RATIO_SETTINGS = (

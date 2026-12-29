@@ -31,9 +31,7 @@ from twisted.internet.defer import CancelledError, Deferred, DeferredList, succe
 from Components.ActionMap import ActionMap, HelpableActionMap
 from Components.ConfigList import ConfigListScreen
 from Components.GUIComponent import GUIComponent
-from Components.Harddisk import harddiskmanager
 from Components.Label import Label
-from Components.Language import language
 from Components.MenuList import MenuList
 from Components.Pixmap import Pixmap
 from Components.MultiContent import MultiContentEntryText
@@ -42,9 +40,7 @@ from Components.Sources.Boolean import Boolean
 from Components.Sources.List import List
 from Components.Sources.StaticText import StaticText
 from Components.config import ConfigSubsection, ConfigSelection, ConfigYesNo, \
-    configfile, getConfigListEntry, config, ConfigText, ConfigDirectory, ConfigOnOff, \
-    ConfigInteger, ConfigPassword, NoSave, KEY_DELETE, KEY_BACKSPACE, \
-    KEY_TIMEOUT, KEY_ASCII
+    configfile, getConfigListEntry, config
 from Screens.ChoiceBox import ChoiceBox
 from Screens.HelpMenu import HelpableScreen
 from Screens.InfoBarGenerics import InfoBarSeek, InfoBarNotifications
@@ -57,21 +53,21 @@ from Tools.Directories import SCOPE_SKIN, SCOPE_PLUGINS, resolveFilename, \
 from Tools.ISO639 import LanguageCodes
 from Components.FileList import FileList
 from .compat import eConnectCallback
-from .e2_utils import downloadPage, fetch, messageCB, E2SettingsProvider, MyLanguageSelection, \
-    ConfigFinalText, Captcha, DelayMessageBox, MyConfigList, getFps, fps_float, \
-    getFonts, BaseMenuScreen, getDesktopSize, getSkinScale, scaled
-from enigma import eTimer, eConsoleAppContainer, ePythonMessagePump, eSize, ePoint, RT_HALIGN_LEFT, \
+from .e2_utils import downloadPage, fetch, messageCB, MyLanguageSelection, \
+    Captcha, DelayMessageBox, MyConfigList, getFps, fps_float, \
+    BaseMenuScreen, getDesktopSize, getSkinScale, scaled
+from enigma import eTimer, eConsoleAppContainer, eSize, ePoint, RT_HALIGN_LEFT, \
     RT_HALIGN_RIGHT, RT_VALIGN_CENTER, eListboxPythonMultiContent, \
-    getDesktop, eServiceCenter, \
-    iPlayableService, iServiceInformation, gFont, \
-    gRGB, loadPNG, eLabel, eEnv
+    getDesktop, iPlayableService, iServiceInformation, gFont, \
+    gRGB, loadPNG, eLabel
 from .parsers import SubRipParser, MicroDVDParser, AssParser, SubViewerParser, WebVTTParser
 from .process import SubsLoader, DecodeError, ParseError, ParserNotFoundError, \
     LoadError
 from .searchsubs import Messages
-from .seek import SUBTITLES_SEEKERS, SubsSeeker, SubtitlesDownloadError, SubtitlesErrors, rankRelease
-from .seekers.utilities import N_, detectSearchParams, languageTranslate
+from .seek import SubsSeeker, SubtitlesErrors, rankRelease
+from .seekers.utilities import detectSearchParams, languageTranslate
 from skin import parseColor, parsePosition, parseFont
+from .settings import ALL_LANGUAGES_ENCODINGS, colorChoiceList, E2SettingsProvider, ENCODINGS, fontChoiceList, fontSizeChoiceList, getDefaultFont, getEmbeddedFontSizeCfg, initSubsSettings, positionChoiceList, shadowOffsetChoiceList, shadowSizeChoiceList
 from .utils import SimpleLogger, SubsSyncStore, load, toUnicode
 from . import cleanup
 from .Tmdb_scraper import search_movies, movie_details
@@ -99,185 +95,10 @@ def debug(text, *args):
         print("[SubsSupport] %s" % text)
 
 
-# set the name of plugin in which this library belongs
-# PLUGIN_NAME = 'mediaplayer2'
-
 # set debug mode
 DEBUG = False
 
-# set supported encodings, you have to make sure, that you have corresponding python
-# libraries in %PYTHON_PATH%/encodings/ (ie. iso-8859-2 requires iso_8859_2.searchsubs library)
-
-# to choose encodings for region you want, visit:
-# https://docs.python.org/release/2.4.4/lib/standard-encodings.html
-
-# Common encodings for all languages
-ALL_LANGUAGES_ENCODINGS = ['utf-8', 'utf-16']
-
-# other encodings, sorted according usage
-CENTRAL_EASTERN_EUROPE_ENCODINGS = ['windows-1250', 'iso-8859-2', 'maclatin2', 'IBM852']
-WESTERN_EUROPE_ENCODINGS = ['windows-1252', 'iso-8859-15', 'macroman', 'ibm1140', 'IBM850']
-RUSSIAN_ENCODINGS = ['windows-1251', 'cyrillic', 'maccyrillic', 'koi8_r', 'IBM866']
-ARABIC_ENCODINGS = ['windows-1256', 'iso-8859-6', 'IBM864']
-TURKISH_ENCODINGS = ['windows-1254', 'iso-8859-9', 'latin5', 'macturkish', 'ibm1026', 'IBM857']
-GREEK_ENCODINGS = ['windows-1253', 'iso-8859-7', 'macgreek']
-HEBREW_ENCODINGS = ['windows-1255', 'iso-8859-8', 'IBM862']
-
-ENCODINGS = {N_("Central and Eastern Europe"): CENTRAL_EASTERN_EUROPE_ENCODINGS,
-            N_("Western Europe"): WESTERN_EUROPE_ENCODINGS,
-            N_("Russia"): RUSSIAN_ENCODINGS,
-            N_("Arabic"): ARABIC_ENCODINGS,
-            N_("Turkish"): TURKISH_ENCODINGS,
-            N_("Greek"): GREEK_ENCODINGS,
-            N_("Hebrew"): HEBREW_ENCODINGS}
-
 PARSERS = [SubRipParser, SubViewerParser, MicroDVDParser, AssParser, WebVTTParser]
-
-
-def getDefaultFont(fontType):
-    ubuntu = None
-    openpli = None
-    for f in getFonts():
-        if fontType == "regular":
-            if f == "Subs":
-                openpli = f
-            elif f == "Ubuntu-M":
-                ubuntu = f
-        elif fontType == "italic":
-            if f == "Subsi":
-                openpli = f
-            elif f == "Ubuntu-MI":
-                ubuntu = f
-        elif fontType == "bold":
-            if f == "Subsb":
-                openpli = f
-            elif f == "Ubuntu-B":
-                ubuntu = f
-    if ubuntu:
-        return ubuntu
-    if openpli:
-        return openpli
-    return "Regular"
-
-
-def getEmbeddedFontSizeCfg(defaultFontSizeCfg):
-    CONFIG_SUBTITLES_OPENPLI = "subtitles"
-    CONFIG_FONTSIZE_OPENPLI = "subtitle_fontsize"
-    CONFIG_SUBTITLES_VTI = "subtitle"
-    CONFIG_FONTSIZE_VTI = "subtitlefontsize"
-
-    try:
-        subtitles_pli_cfg = getattr(config, CONFIG_SUBTITLES_OPENPLI)
-    except KeyError:
-        subtitles_pli_cfg = None
-    if subtitles_pli_cfg is not None:
-        try:
-            return getattr(subtitles_pli_cfg, CONFIG_FONTSIZE_OPENPLI)
-        except KeyError:
-            pass
-    try:
-        subtitles_vti_cfg = getattr(config, CONFIG_SUBTITLES_VTI)
-    except KeyError:
-        subtitles_vti_cfg = None
-    if subtitles_vti_cfg is not None:
-        try:
-            return getattr(subtitles_vti_cfg, CONFIG_FONTSIZE_VTI)
-        except KeyError:
-            pass
-    return defaultFontSizeCfg
-
-
-GLOBAL_CONFIG_INIT = False
-
-fontChoiceList = [f for f in getFonts()]
-fontSizeChoiceList = [("%d" % i, "%d px" % i) for i in range(10, 101, 1)]
-positionChoiceList = [("0", _("top"))]
-positionChoiceList.extend([("%d" % i, "%d %%" % i) for i in range(1, 100, 1)])
-positionChoiceList.append(("100", _("bottom")))
-shadowSizeChoiceList = [("%d" % i, "%d px" % i) for i in range(1, 8, 1)]
-shadowOffsetChoiceList = [("%d" % i, "%d px" % i) for i in range(-8, -1, 1)]
-backgroundOffsetChoiceList = [("%d" % i, "%d px" % i) for i in range(5, 100, 1)]
-colorChoiceList = []
-colorChoiceList.append(("ff0000", _("red")))
-colorChoiceList.append(("DCDCDC", _("grey")))
-colorChoiceList.append(("00ff00", _("green")))
-colorChoiceList.append(("a020f0", _("purple")))
-colorChoiceList.append(("ffff00", _("yellow")))
-colorChoiceList.append(("ffffff", _("white")))
-colorChoiceList.append(("00ffff", _("blue")))
-colorChoiceList.append(("000000", _("black")))
-colorChoiceList.append(("ff8800", _("orange")))
-colorChoiceList.append(("ff00ff", _("magenta")))
-colorChoiceList.append(("0080ff", _("sky blue")))
-colorChoiceList.append(("00ff80", _("spring green")))
-colorChoiceList.append(("8b4513", _("brown")))
-colorChoiceList.append(("808080", _("dark grey")))
-colorChoiceList.append(("c0c0c0", _("silver")))
-colorChoiceList.append(("ffd700", _("gold")))
-colorChoiceList.append(("fff2cc", _("cream")))
-colorChoiceList.append(("fffff0", _("ivory")))
-colorChoiceList.append(("f5f5dc", _("beige")))
-colorChoiceList.append(("ffff99", _("light yellow")))
-colorChoiceList.append(("ffb000", _("amber")))
-colorChoiceList.append(("99ff99", _("light green")))
-colorChoiceList.append(("66ffcc", _("mint")))
-colorChoiceList.append(("66b3ff", _("light blue")))
-colorChoiceList.append(("00bfff", _("deep sky blue")))
-colorChoiceList.append(("1e90ff", _("dodger blue")))
-colorChoiceList.append(("ee82ee", _("violet")))
-colorChoiceList.append(("ff66cc", _("pink")))
-COLORFILE = os.path.join(os.path.dirname(__file__), 'colors.txt')
-print('[SubsSupport] looking for custom colors in', COLORFILE)
-try:
-    with open(COLORFILE, 'r') as f:
-        for line in f:
-            color = re.search(r'^(\w+)\s+([0-9A-Fa-f]{6})$', line)
-            if color is not None and color.group(2).lower() not in [c[0].lower() for c in colorChoiceList]:
-                alias = color.group(1)
-                hex_color = color.group(2)
-                print('[SubsSupport] adding custom color', alias)
-                colorChoiceList.append((hex_color, alias))
-except IOError as e:
-    print('[SubsSupport] error while loading custom colors', str(e))
-
-alphaChoiceList = [("00", _("opaque"))]
-alphaChoiceList.extend([("%02x" % val, "%d %%" % (int(percent * 100 / float(32)))) for percent, val in enumerate(range(0, 256, 8)) if val != 0])
-alphaChoiceList.append(("ff", _("transparent")))
-
-TRANSLATE_MODE_CHOICES = [("off", _("Off")),
-                          ("line", _("Line by line"))]
-TRANSLATE_LANGUAGE_CHOICES = [
-    ("auto", _("Auto detect")),
-    ("ar", _("Arabic")),
-    ("bn", _("Bengali")),
-    ("zh", _("Chinese")),
-    ("cs", _("Czech")),
-    ("da", _("Danish")),
-    ("nl", _("Dutch")),
-    ("en", _("English")),
-    ("fi", _("Finnish")),
-    ("fr", _("French")),
-    ("de", _("German")),
-    ("el", _("Greek")),
-    ("hi", _("Hindi")),
-    ("hu", _("Hungarian")),
-    ("it", _("Italian")),
-    ("ja", _("Japanese")),
-    ("ko", _("Korean")),
-    ("pl", _("Polish")),
-    ("pt", _("Portuguese")),
-    ("ro", _("Romanian")),
-    ("ru", _("Russian")),
-    ("es", _("Spanish")),
-    ("sv", _("Swedish")),
-    ("ta", _("Tamil")),
-    ("te", _("Telugu")),
-    ("th", _("Thai")),
-    ("tr", _("Turkish")),
-    ("uk", _("Ukrainian")),
-    ("ur", _("Urdu")),
-    ("vi", _("Vietnamese")),
-]
 
 
 class SubtitleTranslator:
@@ -427,171 +248,6 @@ def _get_translate_target(externalSettings):
     except Exception:
         pass
     return None
-
-
-def initGeneralSettings(configsubsection):
-    configsubsection.pauseVideoOnSubtitlesMenu = ConfigYesNo(default=True)
-    configsubsection.encodingsGroup = ConfigSelection(default="Central and Eastern Europe", choices=[(e, _(e)) for e in ENCODINGS.keys()])
-    configsubsection.settingsTMDBDataPath = ConfigDirectory(default="/etc/enigma2/subssupport")
-
-
-def initExternalSettings(configsubsection):
-    configsubsection.position = ConfigSelection(default="98", choices=positionChoiceList)
-    configsubsection.font = ConfigSubsection()
-    configsubsection.font.regular = ConfigSubsection()
-    configsubsection.font.regular.type = ConfigSelection(default=getDefaultFont("regular"), choices=fontChoiceList)
-    configsubsection.font.regular.alpha = ConfigSelection(default="00", choices=alphaChoiceList)
-    configsubsection.font.regular.color = ConfigSelection(default="ffff00", choices=colorChoiceList)
-    configsubsection.font.italic = ConfigSubsection()
-    configsubsection.font.italic.type = ConfigSelection(default=getDefaultFont("italic"), choices=fontChoiceList)
-    configsubsection.font.italic.alpha = ConfigSelection(default="00", choices=alphaChoiceList)
-    configsubsection.font.italic.color = ConfigSelection(default="ffff00", choices=colorChoiceList)
-    configsubsection.font.bold = ConfigSubsection()
-    configsubsection.font.bold.type = ConfigSelection(default=getDefaultFont("bold"), choices=fontChoiceList)
-    configsubsection.font.bold.alpha = ConfigSelection(default="00", choices=alphaChoiceList)
-    configsubsection.font.bold.color = ConfigSelection(default="ffff00", choices=colorChoiceList)
-    configsubsection.font.size = ConfigSelection(default="75", choices=fontSizeChoiceList)
-    configsubsection.shadow = ConfigSubsection()
-    configsubsection.shadow.enabled = ConfigOnOff(default=True)
-    configsubsection.shadow.type = ConfigSelection(default="border", choices=[("offset", _("offset")), ("border", _('border'))])
-    configsubsection.shadow.color = ConfigSelection(default="000000", choices=colorChoiceList)
-    configsubsection.shadow.size = ConfigSelection(default="3", choices=shadowSizeChoiceList)
-    configsubsection.shadow.xOffset = ConfigSelection(default="-3", choices=shadowOffsetChoiceList)
-    configsubsection.shadow.yOffset = ConfigSelection(default="-3", choices=shadowOffsetChoiceList)
-    configsubsection.background = ConfigSubsection()
-    configsubsection.background.enabled = ConfigOnOff(default=True)
-    configsubsection.background.type = ConfigSelection(default="dynamic", choices=[("dynamic", _("dynamic")), ("static", _("static")), ("fixed", _("fixed"))])
-    configsubsection.background.xOffset = ConfigSelection(default="5", choices=backgroundOffsetChoiceList)
-    configsubsection.background.yOffset = ConfigSelection(default="5", choices=backgroundOffsetChoiceList)
-    configsubsection.background.color = ConfigSelection(default="000000", choices=colorChoiceList)
-    configsubsection.background.alpha = ConfigSelection(default="80", choices=alphaChoiceList)
-    configsubsection.background.height = ConfigSelection(default="4", choices=["2", "3", "4", "5", "6", "7", "8"])
-    configsubsection.translate = ConfigSubsection()
-    configsubsection.translate.mode = ConfigSelection(default="off", choices=TRANSLATE_MODE_CHOICES)
-    configsubsection.translate.source = ConfigSelection(default="auto", choices=TRANSLATE_LANGUAGE_CHOICES)
-    target = language.getLanguage()[:2]
-    if target not in dict(TRANSLATE_LANGUAGE_CHOICES):
-        target = "en"
-    configsubsection.translate.target = ConfigSelection(default=target, choices=TRANSLATE_LANGUAGE_CHOICES[1:])
-
-
-def initEmbeddedSettings(configsubsection):
-    configsubsection.position = ConfigSelection(default="94", choices=positionChoiceList)
-    configsubsection.font = ConfigSubsection()
-    configsubsection.font.regular = ConfigSubsection()
-    configsubsection.font.regular.type = ConfigSelection(default=getDefaultFont("regular"), choices=fontChoiceList)
-    configsubsection.font.italic = ConfigSubsection()
-    configsubsection.font.italic.type = ConfigSelection(default=getDefaultFont("italic"), choices=fontChoiceList)
-    configsubsection.font.bold = ConfigSubsection()
-    configsubsection.font.bold.type = ConfigSelection(default=getDefaultFont("bold"), choices=fontChoiceList)
-    configsubsection.font.size = ConfigSelection(default="34", choices=fontSizeChoiceList)
-    configsubsection.color = ConfigSelection(default="ffffff", choices=colorChoiceList)
-    configsubsection.shadow = ConfigSubsection()
-    configsubsection.shadow.size = ConfigSelection(default="3", choices=shadowSizeChoiceList)
-    configsubsection.shadow.color = ConfigSelection(default="000000", choices=colorChoiceList)
-    configsubsection.shadow.xOffset = ConfigSelection(default="-3", choices=shadowOffsetChoiceList)
-    configsubsection.shadow.yOffset = ConfigSelection(default="-3", choices=shadowOffsetChoiceList)
-
-
-def initEngineSettings(configsubsection):
-    configsubsection.expert = ConfigSubsection()
-    configsubsection.expert.show = NoSave(ConfigYesNo(default=False))
-    configsubsection.expert.playerDelay = ConfigSelection(default="0", choices=[("%d" % i, "%d ms" % i) for i in range(-20000, 20000, 200)])
-    configsubsection.expert.startDelay = ConfigSelection(default="1200", choices=[("%d" % i, "%d ms" % i) for i in range(0, 1500, 100)])
-    configsubsection.expert.hideDelay = ConfigSelection(default="200", choices=[("%d" % i, "%d ms" % i) for i in range(0, 1000, 50)])
-    configsubsection.expert.ptsDelayCheck = ConfigSelection(default="200", choices=[("%d" % i, "%d ms" % i) for i in range(100, 1000, 100)])
-    configsubsection.expert.syncDelay = ConfigSelection(default="300", choices=[("%d" % i, "%d ms" % i) for i in range(100, 1000, 100)])
-    configsubsection.expert.refreshDelay = ConfigSelection(default="1000", choices=[("%d" % i, "%d ms" % i) for i in range(200, 3000, 200)])
-
-
-def initCleanupSettings(configsubsection):
-    for name, default in cleanup.DEFAULT_OPTIONS.items():
-        setattr(configsubsection, name, ConfigYesNo(default=default))
-
-
-def initSearchSettings(configsubsection):
-    configsubsection.downloadHistory = ConfigSubsection()
-    configsubsection.downloadHistory.enabled = ConfigYesNo(default=True)
-    configsubsection.downloadHistory.limit = ConfigInteger(default=50, limits=(2, 200))
-    configsubsection.downloadHistory.path = ConfigDirectory(default=eEnv.resolve("$localstatedir/lib/subssupport"), visible_width=30)
-    configsubsection.downloadHistory.removeAction = ConfigSelection(default='list', choices=[('list', _("List")), ('file', _("List + File"))])
-    configsubsection.downloadHistory.removeActionAsk = ConfigYesNo(default=True)
-    configsubsection.downloadPath = ConfigDirectory(default="/tmp/")
-    configsubsection.tmpPath = ConfigDirectory(default="/tmp/")
-    configsubsection.lang1 = ConfigFinalText(default=language.getLanguage()[:2])
-    configsubsection.lang2 = ConfigFinalText(default=language.getLanguage()[:2])
-    configsubsection.lang3 = ConfigFinalText(default=language.getLanguage()[:2])
-    configsubsection.timeout = ConfigSelection(default="10", choices=[(("%d" % i, "%d s" % i)) for i in range(5, 20)])
-    configsubsection.history = ConfigText(default="")
-    configsubsection.movieProvider = ConfigSelection(default="all", choices=[("all", _("All")), ])
-    configsubsection.tvshowProvider = ConfigSelection(default="all", choices=[("all", _("All")), ])
-    configsubsection.manualSearch = ConfigYesNo(default=False)
-    configsubsection.defaultSort = ConfigSelection(default='lang', choices=[('lang', _("Language")), ('provider', _("Provider")), ('rank', _("Best match"))])
-    configsubsection.saveAs = ConfigSelection(default='video', choices=[('default', _("Default")), ('version', _("Release")), ('video', _("Video filename"))])
-    configsubsection.saveAsFallback = ConfigSelection(default='version', choices=[('default', _("Default")), ('version', _("Release"))])
-    configsubsection.saveTo = ConfigSelection(default='video', choices=[('custom', _('User defined')), ('video', _('Next to video'))])
-    configsubsection.addLangToSubsFilename = ConfigYesNo(default=False)
-    configsubsection.askOverwriteExistingSubs = ConfigYesNo(default=True)
-    configsubsection.loadSubtitlesAfterDownload = ConfigYesNo(default=True)
-    configsubsection.autoDownload = ConfigSelection(default='off', choices=[('off', _("Off")), ('ask', _("Ask")), ('auto', _("Automatic"))])
-    configsubsection.autoDownloadMinRank = ConfigSelection(default='50', choices=[("%d" % i, "%d %%" % i) for i in range(0, 100, 10)])
-    configsubsection.openParamsDialogOnSearch = ConfigYesNo(default=True)
-    configsubsection.showProvidersErrorMessage = ConfigYesNo(default=True)
-    configsubsection.suggestions = ConfigSubsection()
-    configsubsection.suggestions.enabled = ConfigYesNo(default=False)
-    configsubsection.suggestions.provider = ConfigSelection(
-        default="imdb",
-        choices=[("imdb", _("IMDb")), ("opensubtitles", _("OpenSubtitles"))]
-    )
-    configsubsection.suggestions.apiKey = ConfigPassword(default="", fixed_size=False)
-    # session settings
-    configsubsection.title = ConfigTextWithSuggestionsAndHistory(configsubsection.history, configsubsection.suggestions, default="", fixed_size=False)
-    configsubsection.type = ConfigSelection(default="movie", choices=[("tv_show", _("TV show")), ("movie", _("Movie"))])
-    configsubsection.year = ConfigInteger(default=0, limits=(0, 2100))
-    configsubsection.season = ConfigInteger(default=0, limits=(0, 100))
-    configsubsection.episode = ConfigInteger(default=0, limits=(0, 100))
-    configsubsection.provider = ConfigSelection(default="all", choices=[("all", _("All")), ])
-    configsubsection.useFilePath = ConfigYesNo(default=True)
-
-
-def initProviderSettings(configsubsection):
-    for seeker in SUBTITLES_SEEKERS:
-        seeker.default_settings['enabled'] = {'type': 'yesno', 'default': True, 'label': _('Enabled'), 'pos': -1}
-        E2SettingsProvider(seeker.id, configsubsection, seeker.default_settings)
-
-
-def initSubsSettings(configSubsection=None):
-    global GLOBAL_CONFIG_INIT
-    if configSubsection:
-        print('[SubsSupport] using provided ConfigSubsection to store config')
-        subtitles_settings = configSubsection
-    elif 'PLUGIN_NAME' in globals():
-        print('[SubsSupport] using config.plugins.%s.%s to store config' % (PLUGIN_NAME, 'subtitles'))
-        plugin_settings = getattr(config.plugins, PLUGIN_NAME)
-        setattr(plugin_settings, 'subtitles', ConfigSubsection())
-        subtitles_settings = getattr(plugin_settings, 'subtitles')
-    elif GLOBAL_CONFIG_INIT:
-        print("[SubsSupport] using global config (already initialized)")
-        return config.plugins.subtitlesSupport
-    else:
-        print("[SubsSupport] using global config")
-        config.plugins.subtitlesSupport = ConfigSubsection()
-        subtitles_settings = config.plugins.subtitlesSupport
-        GLOBAL_CONFIG_INIT = True
-
-    initGeneralSettings(subtitles_settings)
-    subtitles_settings.external = ConfigSubsection()
-    initExternalSettings(subtitles_settings.external)
-    subtitles_settings.embedded = ConfigSubsection()
-    initEmbeddedSettings(subtitles_settings.embedded)
-    subtitles_settings.engine = ConfigSubsection()
-    initEngineSettings(subtitles_settings.engine)
-    subtitles_settings.search = ConfigSubsection()
-    initSearchSettings(subtitles_settings.search)
-    initProviderSettings(subtitles_settings.search)
-    subtitles_settings.cleanup = ConfigSubsection()
-    initCleanupSettings(subtitles_settings.cleanup)
-    return subtitles_settings
 
 
 class SubsStatusScreen(Screen, HelpableScreen):
@@ -859,7 +515,6 @@ class SubsSupportEmbedded(object):
         if QuickSubtitlesConfigMenu:
             return
         print('[SubsSupportEmbedded] updating  embedded screen')
-        from enigma import eWidget, eSubtitleWidget
         scale = ((1, 1), (1, 1))
         embeddedSettings = self.subsSettings.embedded
         fontSize = embeddedSettings.font.size.value
@@ -935,7 +590,7 @@ class SubsSupportEmbedded(object):
             return substyles
 
     def _loadEmbeddedStyle(self, substyles):
-        from enigma import eWidget, eSubtitleWidget
+        from enigma import eSubtitleWidget
         for faceName in substyles.keys():
             s = substyles[faceName]
             face = eSubtitleWidget.__dict__[faceName]
@@ -1967,7 +1622,7 @@ class SubsEngine(object):
             return
         try:
             r = self.__seek.getPlayPosition()
-        except:
+        except Exception:
             return
 
         if r[0]:
@@ -2869,7 +2524,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                 try:
                     date_obj = datetime.strptime(release_date, "%Y-%m-%d")
                     formatted_date = date_obj.strftime("%B %d, %Y")
-                except:
+                except Exception:
                     formatted_date = release_date
             else:
                 formatted_date = _("Unknown Date")
@@ -2886,7 +2541,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                 from Tools.LoadPixmap import LoadPixmap
                 try:
                     poster_pixmap = LoadPixmap(poster_path)
-                except:
+                except Exception:
                     poster_pixmap = None
 
             # Create list entry
@@ -2913,7 +2568,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                         item[0] = poster_pixmap
                         current_list[idx] = tuple(item)
                         self["list"].updateList(current_list)
-                    except:
+                    except Exception:
                         pass
 
             # Continue with next item if queue not empty
@@ -3712,7 +3367,7 @@ class SubsEmbeddedSelection(Screen):
                         language = LanguageCodes[x[4]][0]
                     else:
                         language = x[4]
-            except:
+            except Exception:
                 language = ""
 
             if x[0] == 0:
@@ -3728,7 +3383,7 @@ class SubsEmbeddedSelection(Screen):
                         _("SRT file"), _("VOB file"), _("PGS file"))
                 try:
                     description = types[x[2]]
-                except:
+                except Exception:
                     description = _("unknown") + ": %s" % x[2]
                 number = str(int(number) + 1)
             print(x, number, description, language)
@@ -3743,8 +3398,6 @@ class SubsEmbeddedSelection(Screen):
         embeddedlist = []
         for x in subtitlelist:
             if x[0] == 2:
-                types = (_("unknown"), _("embedded"), _("SSA file"), _("ASS file"),
-                            _("SRT file"), _("VOB file"), _("PGS file"))
                 # filter embedded subtitles
                 if x[2] not in [1, 2, 3, 4, 5, 6]:
                     continue
@@ -3762,6 +3415,8 @@ class SubsEmbeddedSelection(Screen):
 class SubsSearchProcess(object):
     processes = []
     process_path = os.path.join(os.path.dirname(__file__), 'searchsubs.py')
+    if not os.path.isfile(process_path):  # the packages of the feed only contain the compiled files
+        process_path += 'c'
 
     def __init__(self):
         self.log = SimpleLogger('SubsSearchProcess', SimpleLogger.LOG_INFO)
@@ -4440,181 +4095,6 @@ class HistoryListScreen(BaseSuggestionsListScreen):
         BaseSuggestionsListScreen.__init__(self, session, title, configTextWithSuggestions, positionX, 'red')
 
 
-class ConfigTextWithSuggestionsAndHistory(ConfigText):
-    SUGGESTIONS_DELAY = 0.4  # s after the last key press, no request for every key
-
-    def __init__(self, historyCfg, suggestionsCfg=None, default="", fixed_size=True, visible_width=False):
-        ConfigText.__init__(self, default, fixed_size, visible_width)
-        self.historyCfg = historyCfg
-        self.suggestionsCfg = suggestionsCfg
-        self.historyClass = HistorySuggestions
-        self.historyWindow = None
-        self.__history = None
-        self.suggestionsClasses = {
-            "imdb": IMDbSuggestions,
-            "opensubtitles": OpenSubtitlesSuggestions,
-        }
-        self.suggestionsWindow = None
-        self.__suggestions = None
-        self.__suggestionsCall = None
-        self.currentWindow = None
-
-    def handleKey(self, key, callback=None):
-        ConfigText.handleKey(self, key, callback)
-        if key in [KEY_DELETE, KEY_BACKSPACE, KEY_ASCII, KEY_TIMEOUT]:
-            self.cancelDelayedSuggestions()
-            self.__suggestionsCall = reactor.callLater(self.SUGGESTIONS_DELAY, self.getSuggestions)
-
-    def cancelDelayedSuggestions(self):
-        if self.__suggestionsCall is not None and self.__suggestionsCall.active():
-            self.__suggestionsCall.cancel()
-        self.__suggestionsCall = None
-
-    def onSelect(self, session):
-        ConfigText.onSelect(self, session)
-        if session is not None:
-            if self.suggestionsWindow is None:
-                self.suggestionsWindow = session.instantiateDialog(SuggestionsListScreen, self)
-            self.suggestionsWindow.deactivate()
-            self.suggestionsWindow.show()
-            if self.historyWindow is None:
-                self.historyWindow = session.instantiateDialog(HistoryListScreen, self)
-            self.historyWindow.deactivate()
-            self.historyWindow.show()
-        self.getSuggestions()
-        self.getHistory()
-
-    def onDeselect(self, session):
-        self.cancelDelayedSuggestions()
-        self.cancelGetSuggestions()
-        self.cancelGetHistory()
-        ConfigText.onDeselect(self, session)
-        if self.suggestionsWindow is not None:
-            self.suggestionsWindow.hide()
-        if self.historyWindow is not None:
-            self.historyWindow.hide()
-
-    def getCurrentSelection(self):
-        if self.currentWindow.getlistlenght() > 0:
-            return self.currentWindow.getSelection()
-
-    def currentListUp(self):
-        if self.currentWindow.getlistlenght() > 0:
-            self.value = self.currentWindow.up()
-
-    def currentListDown(self):
-        if self.currentWindow.getlistlenght() > 0:
-            self.value = self.currentWindow.down()
-
-    def currentListPageDown(self):
-        if self.currentWindow.getlistlenght() > 0:
-            self.value = self.currentWindow.pageDown()
-
-    def currentListPageUp(self):
-        if self.currentWindow.getlistlenght() > 0:
-            self.value = self.currentWindow.pageUp()
-
-    def propagateSuggestions(self, suggestionsList):
-        self.cancelGetSuggestions()
-        if self.suggestionsWindow:
-            self.suggestionsWindow.update(suggestionsList)
-
-    def propagateHistory(self, historyList):
-        self.cancelGetHistory()
-        if self.historyWindow:
-            self.historyWindow.update(historyList)
-
-    def enableSuggestions(self, value):
-        if value:
-            if self.suggestionsWindow:
-                self.tmpValue = self.value
-                selection = self.suggestionsWindow.activate()
-                if selection is None:
-                    print('empty suggesstions list')
-                    return False
-                self.value = selection
-                self.currentWindow = self.suggestionsWindow
-                return True
-            else:
-                print('Error - suggestionsWindow no longer exists')
-                return False
-        else:
-            self.cancelGetSuggestions()
-            if self.suggestionsWindow:
-                self.suggestionsWindow.deactivate()
-                self.currentWindow = None
-                self.getSuggestions()
-                return True
-            else:
-                print('Error - suggestionsWindow no longer exists')
-                return False
-
-    def enableHistory(self, value):
-        if value:
-            if self.historyWindow:
-                self.tmpValue = self.value
-                selection = self.historyWindow.activate()
-                if selection is None:
-                    print("Error - empty history list")
-                    return False
-                self.value = selection
-                self.currentWindow = self.historyWindow
-                return True
-            else:
-                print('Error - historyWindow no longer exists')
-                return False
-        else:
-            self.cancelGetHistory()
-            if self.historyWindow:
-                self.historyWindow.deactivate()
-                self.currentWindow = None
-                self.getHistory()
-                return True
-            else:
-                print('Error - historyWindow no longer exists')
-                return False
-
-    def cancelGetSuggestions(self):
-        if self.__suggestions is not None:
-            self.__suggestions.cancel()
-
-    def cancelGetHistory(self):
-        if self.__history is not None:
-            self.__history.cancel()
-
-    def gotSuggestionsError(self, val):
-        print("[ConfigTextWithSuggestions] gotSuggestionsError:", val)
-        if self.suggestionsWindow:
-            self.suggestionsWindow.update([])
-
-    def gotHistoryError(self, val):
-        print("[ConfigTextWithSuggestions] gotHistoryError:", val)
-
-    def getSuggestions(self):
-        self.cancelDelayedSuggestions()
-        self.cancelGetSuggestions()
-        self.__suggestions = None
-        suggestionsClass = None
-        cfg = self.suggestionsCfg
-        # OpenSubtitles needs an API key, IMDb does not
-        if cfg is not None and cfg.enabled.value and (cfg.provider.value != "opensubtitles" or cfg.apiKey.value.strip()):
-            suggestionsClass = self.suggestionsClasses.get(cfg.provider.value)
-        if suggestionsClass is None:
-            if self.suggestionsWindow:
-                self.suggestionsWindow.update([])
-            return
-        self.__suggestions = suggestionsClass(cfg)
-        self.__suggestions.getSuggestions(self.value, self.propagateSuggestions, self.gotSuggestionsError)
-
-    def getHistory(self):
-        self.__history = self.historyClass(self.historyCfg).getSuggestions(self.value, self.propagateHistory, self.gotHistoryError)
-
-    def cancelSuggestions(self):
-        self.value = self.tmpValue
-        self.enableSuggestions(False)
-        self.enableHistory(False)
-
-
 class Message(object):
     def __init__(self, infowidget, errorwidget):
         self.infowidget = infowidget
@@ -4937,10 +4417,10 @@ class SubsSearchContextMenu(Screen):
         self["context_menu"] = List()
 
     def up(self):
-        self["context_menu"].selectNext()
+        self["context_menu"].selectPrevious()
 
     def down(self):
-        self["context_menu"].selectPrevious()
+        self["context_menu"].selectNext()
 
     def right(self):
         self["context_menu"].selectNext()
@@ -5421,7 +4901,7 @@ class SubsSearch(Screen):
         print('[SubsSearch] search error', str(error))
         try:
             self.message.error(error.message, 4000)
-        except:
+        except Exception:
             self.message.error("error", 4000)
         self.subtitlesList = []
         self.subtitlesDict = {}

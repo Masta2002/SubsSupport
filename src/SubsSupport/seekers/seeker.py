@@ -21,27 +21,29 @@ import traceback
 
 from .utilities import languageTranslate, SimpleLogger
 
-try:
-    from requests.exceptions import Timeout as RequestsTimeout
-except ImportError:
-    RequestsTimeout = TimeoutError
-try:
-    from urllib3.exceptions import TimeoutError as Urllib3Timeout  # ReadTimeoutError, ConnectTimeoutError
-except ImportError:
-    Urllib3Timeout = TimeoutError
 
-TIMEOUT_ERRORS = (RequestsTimeout, Urllib3Timeout, TimeoutError)  # socket.timeout is TimeoutError
+def timeoutErrors():
+    # imported on the first error only, this module is loaded at the start of enigma2
+    errors = [TimeoutError]  # socket.timeout is TimeoutError
+    try:
+        from requests.exceptions import Timeout
+        from urllib3.exceptions import TimeoutError as Urllib3Timeout  # ReadTimeoutError, ConnectTimeoutError
+        errors += [Timeout, Urllib3Timeout]
+    except ImportError:
+        pass
+    return tuple(errors)
 
 
 def isTimeout(error):
     """True for timeouts, also when wrapped (requests ConnectionError caused by a urllib3 ReadTimeoutError)."""
+    timeouts = timeoutErrors()
     todo, seen = [error], set()
     while todo:
         e = todo.pop()
         if id(e) in seen:
             continue
         seen.add(id(e))
-        if isinstance(e, TIMEOUT_ERRORS):
+        if isinstance(e, timeouts):
             return True
         todo += [x for x in (e.__cause__, e.__context__, getattr(e, 'reason', None)) + tuple(e.args) if isinstance(x, BaseException)]
     return False
@@ -98,6 +100,10 @@ class SettingsProvider(object):
 
 class BaseSeeker(object):
 
+    @classmethod
+    def loadModule(cls):
+        """Called before the first instance is created, sets error when the seeker cannot work."""
+
     def __init__(self, tmp_path, download_path, settings=None, settings_provider=None, logo=None, *args, **kwargs):
         self.log = SimpleLogger(self.__class__.__name__, log_level=SimpleLogger.LOG_INFO)
         assert hasattr(self, 'id') and isinstance(self.id, str), 'you have to provide class variable: "id" with provider id'
@@ -147,10 +153,10 @@ class BaseSeeker(object):
         if langs is None:
             langs = []
         valid_langs = langs[:]
-        for l in langs:
-            if l not in self.supported_langs:
-                valid_langs.remove(l)
-                self.log.info('this language is not supported by this provider - "%s"!' % languageTranslate(l, 2, 0))
+        for lang in langs:
+            if lang not in self.supported_langs:
+                valid_langs.remove(lang)
+                self.log.info('this language is not supported by this provider - "%s"!' % languageTranslate(lang, 2, 0))
         try:
             if langs and not valid_langs:  # don't fall back to the provider's default languages
                 subtitles = {'list': []}

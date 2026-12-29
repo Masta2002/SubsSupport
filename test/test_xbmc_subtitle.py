@@ -15,8 +15,7 @@ sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 
 MOVIE_PATH = os.path.join(test, 'moviefiles')
 
-from seekers import SubtitlesDownloadError, SubtitlesSearchError, \
-    SubtitlesErrors
+from seekers import SubtitlesDownloadError, SubtitlesErrors
 
 import seekers.utilities as u
 u.SUPRESS_LOG = False
@@ -112,7 +111,7 @@ class TestXBMCSubtitleProviderWithCredentials(TestXBMCSubtitleProvider):
         try:
             config.read(cfgpath)
             config.get('Credentials', 'username')
-        except:
+        except Exception:
             print('Cannot read config file ' + filename)
             config.add_section('Credentials')
             config.set('Credentials', 'username', 'name_')
@@ -134,7 +133,7 @@ class TestXBMCSubtitleProviderWithCredentials(TestXBMCSubtitleProvider):
             TestXBMCSubtitleProvider.test_download(self)
         except SubtitlesDownloadError as e:
             self.assertEqual(e.code, SubtitlesErrors.NO_CREDENTIALS_ERROR)
-        except:
+        except Exception:
             self.fail("invalid error code")
         else:
             self.fail("no error code, maybe no credentials necessary?")

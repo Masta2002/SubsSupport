@@ -22,7 +22,6 @@ from urllib.parse import quote, urlencode
 from twisted.internet import defer, reactor
 from twisted.web.client import Agent, BrowserLikePolicyForHTTPS, BrowserLikeRedirectAgent, FileBodyProducer, PartialDownloadError, readBody
 from twisted.web.http_headers import Headers
-from xml.etree.ElementTree import parse as parse_xml
 from Components.Label import Label
 from Components.ConfigList import ConfigList
 from Components.Sources.StaticText import StaticText
@@ -32,13 +31,12 @@ from Components.Pixmap import Pixmap
 from Components.Sources.Boolean import Boolean
 from Components.Sources.List import List
 from Components.ConfigList import ConfigListScreen
-from Components.config import ConfigText, ConfigSubsection, ConfigDirectory, \
-    ConfigYesNo, ConfigPassword, getConfigListEntry, configfile
+from Components.config import configfile
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Screens.VirtualKeyBoard import VirtualKeyBoard
-from Tools.Directories import fileExists, SCOPE_SKIN, SCOPE_CURRENT_SKIN, resolveFilename
-from enigma import addFont, eEnv, ePicLoad, getDesktop
+from Tools.Directories import SCOPE_CURRENT_SKIN, resolveFilename
+from enigma import ePicLoad, getDesktop
 
 from .compat import eConnectCallback
 from Tools.LoadPixmap import LoadPixmap
@@ -255,26 +253,6 @@ class MyLanguageSelection(Screen):
         self.close()
 
 
-class ConfigFinalText(ConfigText):
-    def __init__(self, default="", visible_width=60):
-        ConfigText.__init__(self, default, fixed_size=True, visible_width=visible_width)
-
-    def handleKey(self, key, callback=None):
-        pass
-
-    def getValue(self):
-        return ConfigText.getValue(self)
-
-    def setValue(self, val):
-        ConfigText.setValue(self, val)
-
-    def getMulti(self, selected):
-        return ConfigText.getMulti(self, selected)
-
-    def onSelect(self, session):
-        self.allmarked = (self.value != "")
-
-
 class Captcha(object):
     def __init__(self, session, captchaCB, imagePath, destPath='/tmp/captcha.png'):
         self.session = session
@@ -344,89 +322,6 @@ def messageCB(text):
     print(text)
 
 
-class E2SettingsProvider(dict):
-    def __init__(self, providerName, configSubSection, defaults):
-        providerName = providerName.replace('.', '_')
-        self.__providerName = providerName
-        if getattr(configSubSection, providerName, None) is None:  # created once, setup.xml and OpenWebif use the same entries
-            setattr(configSubSection, providerName, ConfigSubsection())
-        self.__rootConfigListEntry = getattr(configSubSection, providerName)
-        self.__defaults = defaults
-        self.createSettings()
-
-    def __repr__(self):
-        return '[E2SettingsProvider-%s]' % self.__providerName
-
-    def __setitem__(self, key, value):
-        self.setSetting(key, value)
-
-    def __getitem__(self, key):
-        return self.getSetting(key)
-
-    def update(self, *args, **kwargs):
-        if args:
-            if len(args) > 1:
-                raise TypeError("update expected at most 1 arguments, "
-                                "got %d" % len(args))
-            other = dict(args[0])
-            for key in other:
-                self[key] = other[key]
-        for key in kwargs:
-            self[key] = kwargs[key]
-
-    def setdefault(self, key, value=None):
-        if key not in self:
-            self[key] = value
-        return self[key]
-
-    def getSettingsDict(self):
-        return dict((key, self.getConfigEntry(key).value) for key in self.__defaults.keys())
-
-    def createSettings(self):
-        for name, value in self.__defaults.items():
-            if self.getConfigEntry(name) is None:
-                self.createConfigEntry(name, value['type'], value['default'])
-
-    def createConfigEntry(self, name, type, default, *args, **kwargs):
-        if type == 'text':
-            setattr(self.__rootConfigListEntry, name, ConfigText(default=default, fixed_size=False))
-        elif type == 'directory':
-            setattr(self.__rootConfigListEntry, name, ConfigDirectory(default=default))
-        elif type == 'yesno':
-            setattr(self.__rootConfigListEntry, name, ConfigYesNo(default=default))
-        elif type == 'password':
-            setattr(self.__rootConfigListEntry, name, ConfigPassword(default=default))
-        else:
-            print(repr(self), 'cannot create entry of unknown type:', type)
-
-    def getConfigEntry(self, key):
-        try:
-            return getattr(self.__rootConfigListEntry, key)
-        except Exception:
-            return None
-
-    def getE2Settings(self):
-        settingList = []
-        sortList = self.__defaults.items()
-        sortedList = sorted(sortList, key=lambda x: x[1]['pos'])
-        for name, value in sortedList:
-            settingList.append(getConfigListEntry(value['label'], self.getConfigEntry(name)))
-        return settingList
-
-    def getSetting(self, key):
-        try:
-            return self.getConfigEntry(key).value
-        except Exception as e:
-            print(repr(self), e, 'returning empty string for key:', key)
-            return ""
-
-    def setSetting(self, key, val):
-        try:
-            self.getConfigEntry(key).value = val
-        except Exception as e:
-            print(repr(self), e, 'cannot set setting:', key, ':', val)
-
-
 class fps_float(float):
     def __eq__(self, other):
         return "%.3f" % self == "%.3f" % other
@@ -452,59 +347,6 @@ def getFps(session, validOnly=False):
             return fps_float(validFps)
         return fps_float(fps)
     return None
-
-
-FONTS = {}  # font name: file path ("" for the built-in Regular)
-
-
-def getFonts():
-    global FONTS
-    if len(FONTS) > 0:
-        return FONTS.keys()
-
-    fontExts = (".ttf", ".otf")
-    fontDir = eEnv.resolve("${datadir}/fonts/")
-    print('[getFonts] fontDir: %s' % fontDir)
-    allFonts = []
-    if os.path.isdir(fontDir):
-        for font in os.listdir(fontDir):
-            fontPath = os.path.join(fontDir, font)
-            if os.path.isdir(fontPath):
-                allFonts.extend(os.path.join(fontPath, f) for f in os.listdir(fontPath) if f.lower().endswith(fontExts))
-            elif font.lower().endswith(fontExts):
-                allFonts.append(fontPath)
-
-    skinFiles = ["skin_default.xml", "skin_subtitles.xml", "skin_user.xml"]
-    fonts = {}
-    for skinFile in skinFiles:
-        skinPath = resolveFilename(SCOPE_SKIN, skinFile)
-        if fileExists(skinPath):
-            try:
-                skin = parse_xml(skinPath).getroot()
-            except Exception as e:
-                print(e)
-                continue
-            for c in skin.findall("fonts"):
-                for font in c.findall("font"):
-                    get_attr = font.attrib.get
-                    filename = get_attr("filename", "")
-                    name = get_attr("name", "Regular")
-                    fonts[filename] = name
-                    print('[getFonts] find font %s in %s' % (name, skinFile))
-
-    for fontFilepath in allFonts:
-        fontFilename = os.path.basename(fontFilepath)
-        if fontFilename in fonts:  # already added by the skin
-            FONTS[fonts[fontFilename]] = fontFilepath
-            continue
-        fontName = os.path.splitext(fontFilename)[0]
-        addFont(fontFilepath, fontName, 100, False)
-        FONTS[fontName] = fontFilepath
-
-    if "Regular" not in FONTS:
-        FONTS["Regular"] = ""
-
-    return FONTS.keys()
 
 
 class BaseMenuScreen(Screen, ConfigListScreen):

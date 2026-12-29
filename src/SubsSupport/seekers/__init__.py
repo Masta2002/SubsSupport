@@ -1,16 +1,31 @@
-'''
-Created on Feb 10, 2014
-
-@author: marko
-'''
 try:
     from .. import _
-except ImportError:
+except ImportError:  # searchsubs.py runs the seekers in its own process, without enigma2
     def _(txt):
         return txt
 
-from .seeker import SubtitlesDownloadError, SubtitlesSearchError, SubtitlesErrors
-from .xbmc_subtitles import TitulkyComSeeker, \
-    OpenSubtitles2Seeker, SubdlSeeker, SubtitlecatSeeker, MoviesubtitlesSeeker, IndexsubtitleSeeker, YtssubsSeeker, JustsubtitlesSeeker, Subf2mSeeker, LocalDriveSeeker, Sub_Scene_comSeeker, SubtitlesmoraSeeker, \
-     TitloviSeeker, PrijevodiOnlineSeeker, MySubsSeeker, SubsourceSeeker, WyzieSeeker, \
-     OpenSubtitlesOrgSeeker, StremioOSSeeker, GestdownSeeker
+from .seeker import SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError  # noqa: E402, F401
+from .xbmc_subtitles import GestdownSeeker, IndexsubtitleSeeker, JustsubtitlesSeeker, LocalDriveSeeker, MoviesubtitlesSeeker, OpenSubtitles2Seeker, OpenSubtitlesOrgSeeker, PrijevodiOnlineSeeker, StremioOSSeeker, Sub_Scene_comSeeker, SubdlSeeker, Subf2mSeeker, SubsourceSeeker, SubtitlecatSeeker, SubtitlesmoraSeeker, TitloviSeeker, TitulkyComSeeker, WyzieSeeker, YtssubsSeeker  # noqa: E402
+
+# my-subs.co / my-subs.net are down (Cloudflare 522 since 12/2026), add MySubsSeeker again when they are back
+SUBTITLES_SEEKERS = [
+    LocalDriveSeeker,
+    SubsourceSeeker,
+    SubdlSeeker,
+    OpenSubtitles2Seeker,
+    WyzieSeeker,
+    OpenSubtitlesOrgSeeker,
+    StremioOSSeeker,
+    GestdownSeeker,
+    SubtitlesmoraSeeker,
+    YtssubsSeeker,
+    JustsubtitlesSeeker,
+    IndexsubtitleSeeker,
+    MoviesubtitlesSeeker,
+    SubtitlecatSeeker,
+    Sub_Scene_comSeeker,
+    Subf2mSeeker,
+    TitulkyComSeeker,
+    TitloviSeeker,
+    PrijevodiOnlineSeeker,
+]

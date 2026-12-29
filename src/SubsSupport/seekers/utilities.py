@@ -305,7 +305,7 @@ def regex_tvshow(compare, file, sub=""):
                 try:
                     if (int(response_sub[0][1]) == int(response_file[0][1])):
                         return True
-                except:
+                except Exception:
                     pass
         return False
     if compare:
