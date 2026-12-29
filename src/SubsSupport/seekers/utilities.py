@@ -109,6 +109,8 @@ REGEX_EXPRESSIONS = [r'[Ss]([0-9]+)[\]\[._-]*[Ee]([0-9]+)([^\\\\/]*)$',
 # foo.109.hdtv: only in a file name, not in a title (Room 237, The 100), and no year, resolution or codec (h.264)
 REGEX_PLAIN_NUMBER = r'(?<![A-Za-z0-9])(?<![xXhH]\.)(?!(?:19|20)[0-9]{2}(?![0-9]))([0-9]{1,2})([0-9]{2})(?![A-Za-z0-9])'
 
+FILE_EXTENSIONS = ('.srt', '.sub', '.ass', '.ssa', '.vtt', '.txt', '.zip', '.rar', '.mkv', '.mp4', '.avi')
+
 LANG_COUNTRY = {"ar": "AE",
                 "ay": "BO",
                 "bg": "BG",
@@ -119,6 +121,7 @@ LANG_COUNTRY = {"ar": "AE",
                 "de": "DE",
                 "el": "GR",
                 "en": "GB",
+                "eo": "EO",
                 "es": "ES",
                 "et": "EE",
                 "fa": "IR",
@@ -498,6 +501,12 @@ def langToCountry(lang):
     if lang in LANG_COUNTRY:
         return LANG_COUNTRY[lang]
     return 'UNK'
+
+
+def releaseName(filename):
+    """The name without the extension, "Movie.x264-GROUP" has none."""
+    root, ext = os.path.splitext(filename)
+    return root if ext.lower() in FILE_EXTENSIONS else filename
 
 
 def getCompressedFileType(filepath):

@@ -13,12 +13,13 @@ from Screens.HelpMenu import HelpableScreen
 from Screens.MessageBox import MessageBox
 from Screens.MinuteInput import MinuteInput
 from Screens.Screen import Screen
-from enigma import eTimer, eListboxPythonMultiContent, getDesktop, gFont, RT_HALIGN_LEFT
+from enigma import eTimer, eListboxPythonMultiContent, getDesktop, gFont, RT_HALIGN_LEFT, RT_VALIGN_CENTER
 from skin import parseColor
 
 from . import _
 from .compat import eConnectCallback
-from .e2_utils import getEventTitles, getFps, fps_float, getDesktopSize, scaled
+from .footer import Footer
+from .e2_utils import getEventTitles, getFps, fps_float, getDesktopSize, getSkinScale, scaled
 from .parsers.baseparser import ParseError
 from .process import LoadError, DecodeError, ParserNotFoundError
 from .utils import ChannelDelayStore
@@ -142,7 +143,6 @@ class SubtitlePicker(Screen):
             self.row_font_size = int(26 * f)
             header_font_size = int(27 * f)
             instruction_font_size = int(24 * f)
-            footer_font_size = int(26 * f)
             header_height = int(42 * f)
             instruction_height = int(38 * f)
             footer_height = int(48 * f)
@@ -152,7 +152,6 @@ class SubtitlePicker(Screen):
             self.row_font_size = 22
             header_font_size = 23
             instruction_font_size = 21
-            footer_font_size = 22
             header_height = 38
             instruction_height = 34
             footer_height = 42
@@ -163,7 +162,6 @@ class SubtitlePicker(Screen):
             self.row_font_size = 18
             header_font_size = 19
             instruction_font_size = 17
-            footer_font_size = 18
             header_height = 34
             instruction_height = 30
             footer_height = 38
@@ -175,7 +173,7 @@ class SubtitlePicker(Screen):
         instruction_y = 2 * gap
         header_y = instruction_y + instruction_height + gap
         list_y = header_y + header_height + gap
-        max_screen_height = max(1, desktop_height - 20)
+        max_screen_height = int(desktop_height * 0.86)  # the skin adds its title bar outside
         fixed_height = list_y + 2 * gap + footer_height + 2 * gap
         max_row_height = max(1, int((max_screen_height - fixed_height) / visible_rows))
         self.row_height = min(self.row_height, max_row_height)
@@ -193,13 +191,8 @@ class SubtitlePicker(Screen):
         self.time_x = self.number_width
         self.subtitle_x = self.number_width + self.time_width
 
-        button_width = min(int(220 * f), int((list_width - 3 * gap) / 2))
-        green_x = padding + button_width + 3 * gap
-        # colour key icon + text like the other screens, icon of the 1280x720 layout scaled
-        icon_width = int(35 * desktop_height / 720.0)
-        icon_height = int(25 * desktop_height / 720.0)
-        icon_y = footer_y + (footer_height - icon_height) // 2
-        label_offset = icon_width + 2 * gap
+        scale = getSkinScale()
+        footer = Footer.skin(screen_width / scale, footer_y / scale, ("red", "green"), ("CH+/CH-", "OK", "EXIT"), height=footer_height / scale, scale=scale, line=False)
 
         self.skin = """
             <screen name="SubtitlePicker" position="center,center" size="%(screen_width)d,%(screen_height)d">
@@ -208,10 +201,7 @@ class SubtitlePicker(Screen):
                 <widget source="header_time" render="Label" position="%(time_header_x)d,%(header_y)d" size="%(time_width)d,%(header_height)d" font="Regular;%(header_font_size)d" foregroundColor="#FFFFFF" backgroundColor="#202020" />
                 <widget source="header_text" render="Label" position="%(subtitle_header_x)d,%(header_y)d" size="%(subtitle_width)d,%(header_height)d" font="Regular;%(header_font_size)d" foregroundColor="#FFFFFF" backgroundColor="#202020" />
                 <widget name="subList" position="%(padding)d,%(list_y)d" size="%(list_width)d,%(list_height)d" scrollbarMode="showOnDemand" />
-                <ePixmap pixmap="skin_default/buttons/key_red.png" position="%(padding)d,%(icon_y)d" size="%(icon_width)d,%(icon_height)d" transparent="1" alphatest="on" scale="1" />
-                <widget source="key_red" render="Label" position="%(red_label_x)d,%(footer_y)d" size="%(label_width)d,%(footer_height)d" font="Regular;%(footer_font_size)d" valign="center" halign="left" foregroundColor="#FFFFFF" transparent="1" />
-                <ePixmap pixmap="skin_default/buttons/key_green.png" position="%(green_x)d,%(icon_y)d" size="%(icon_width)d,%(icon_height)d" transparent="1" alphatest="on" scale="1" />
-                <widget source="key_green" render="Label" position="%(green_label_x)d,%(footer_y)d" size="%(label_width)d,%(footer_height)d" font="Regular;%(footer_font_size)d" valign="center" halign="left" foregroundColor="#FFFFFF" transparent="1" />
+                %(footer)s
             </screen>
         """ % {
             "screen_width": screen_width,
@@ -231,16 +221,7 @@ class SubtitlePicker(Screen):
             "list_y": list_y,
             "list_width": list_width,
             "list_height": list_height,
-            "footer_y": footer_y,
-            "footer_height": footer_height,
-            "footer_font_size": footer_font_size,
-            "green_x": green_x,
-            "icon_y": icon_y,
-            "icon_width": icon_width,
-            "icon_height": icon_height,
-            "red_label_x": padding + label_offset,
-            "green_label_x": green_x + label_offset,
-            "label_width": button_width - label_offset,
+            "footer": footer,
         }
 
     def firstSubtitle(self):
@@ -296,7 +277,7 @@ class SubtitlePicker(Screen):
                     size=(self.subtitle_width - 3 * gap, self.row_height - (vertical_padding * 2)),
                     font=0,
                     text=display_text,
-                    flags=RT_HALIGN_LEFT
+                    flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER
                 ),
             ]
             menu_items.append(row)
@@ -343,15 +324,7 @@ class DVBExternalStyleScreen(Screen, ConfigListScreen, HelpableScreen):
     skin = """
     <screen position="center,center" size="900,522" resolution="1280,720">
         <widget name="config" position="10,10" size="880,450" font="Regular;20" itemHeight="30" scrollbarMode="showOnDemand" />
-        <eLabel position="10,470" size="880,2" backgroundColor="grey" />
-        <ePixmap pixmap="skin_default/buttons/key_red.png" position="10,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_red" render="Label" position="50,485" size="240,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
-        <ePixmap pixmap="skin_default/buttons/key_green.png" position="310,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_green" render="Label" position="350,485" size="240,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
-        <ePixmap pixmap="skin_default/buttons/key_yellow.png" position="610,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_yellow" render="Label" position="650,485" size="240,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
-    </screen>
-    """
+    """ + Footer.skin(900, 484, ("red", "green", "yellow"), ("OK", "EXIT")) + "</screen>"
 
     def __init__(self, session, externalSettings, apply_cb):
         Screen.__init__(self, session)
@@ -427,15 +400,13 @@ class SubsControllerDVB(Screen, HelpableScreen):
         fontSize = scaled(22)
         rowHeight = fontSize + 10
         rowStep = rowHeight + 10
-        instructionFontSize = scaled(18)
-        instructionHeight = instructionFontSize + 10
-        contentY = instructionHeight + 8
+        contentY = scaled(38)  # below the keys
         leftWidth = int(0.4 * windowSize[0])
         rightX = int(0.6 * windowSize[0])
         rightWidth = int(0.4 * windowSize[0])
         self.skin = """
             <screen position="%(window_x)d,%(window_y)d" size="%(window_width)d,%(window_height)d" zPosition="2" backgroundColor="transparent" flags="wfNoBorder">
-                <widget name="instruction" position="0,0" size="%(window_width)d,%(instruction_height)d" valign="center" halign="center" font="Regular;%(instruction_font_size)d" transparent="1" foregroundColor="#F7A900" shadowColor="#40101010" shadowOffset="2,2" />
+                %(footer)s
                 <widget name="subtitle" position="0,%(left_row_0)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
                 <widget name="subtitlesTime" position="0,%(left_row_1)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
                 <widget name="subtitlesPosition" position="0,%(left_row_2)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
@@ -448,8 +419,7 @@ class SubsControllerDVB(Screen, HelpableScreen):
                 "window_y": windowPosition[1],
                 "window_width": windowSize[0],
                 "window_height": windowSize[1],
-                "instruction_height": instructionHeight,
-                "instruction_font_size": instructionFontSize,
+                "footer": Footer.skin(1152, 0, ("red", "yellow", "blue"), ("5", "6", "MENU", "INFO", "OK", "EXIT"), scale=getSkinScale(), line=False),
                 "font_size": fontSize,
                 "left_width": leftWidth,
                 "row_height": rowHeight,
@@ -489,6 +459,9 @@ class SubsControllerDVB(Screen, HelpableScreen):
         self.subtitlesTimerStep = 500
         self.statusLocked = False
         self["instruction"] = Label(_("Press RED to open subtitle picker - Press OK to hide/unhide - Press MENU to open subtitle style settings - Press INFO to open help screen"))
+        self["key_red"] = StaticText(_("Subtitle picker"))
+        self["key_yellow"] = StaticText(_("Sync to event"))
+        self["key_blue"] = StaticText(_("Subtitles FPS"))
         self['subtitle'] = Label()
         self['subtitlesPosition'] = Label(_("Subtitles Position") + ":")
         self['subtitlesTime'] = Label(_("Subtitles Time") + ":")

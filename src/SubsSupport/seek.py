@@ -28,11 +28,11 @@ import zipfile
 try:
     from .seekers import SUBTITLES_SEEKERS, SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError, _
     from .seekers.seeker import BaseSeeker
-    from .seekers.utilities import SimpleLogger, detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
+    from .seekers.utilities import SimpleLogger, detectSearchParams, getCompressedFileType, langToCountry, languageTranslate, releaseName
 except (ValueError, ImportError):  # searchsubs.py runs seek.py as a top-level module in its own process
     from seekers import SUBTITLES_SEEKERS, SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError, _
     from seekers.seeker import BaseSeeker
-    from seekers.utilities import SimpleLogger, detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
+    from seekers.utilities import SimpleLogger, detectSearchParams, getCompressedFileType, langToCountry, languageTranslate, releaseName
 
 
 class ErrorSeeker(BaseSeeker):
@@ -332,10 +332,8 @@ class SubsSeeker:
                 # Sanitize the filename to remove slashes and double dots
                 filename = sub(r'[\\/]', '_', filename)  # Replace slashes with underscores
                 filename = sub(r'\.\.', '.', filename)  # Replace double dots with a single dot
-                root, oldExt = os.path.splitext(filename)
-                if oldExt.lower() not in self.SUBTILES_EXTENSIONS:
-                    # "Movie.x264-GROUP" has no extension
-                    filename = (root if oldExt.lower() in ('.txt', '.zip', '.rar', '.mkv', '.mp4', '.avi') else filename) + ext
+                if os.path.splitext(filename)[1].lower() not in self.SUBTILES_EXTENSIONS:
+                    filename = releaseName(filename) + ext
             elif save_as == 'video':
                 self.log.debug('filename creating by "video" setting')
                 videopath = subtitles_dict[seeker.id].get('params', {}).get('filepath')

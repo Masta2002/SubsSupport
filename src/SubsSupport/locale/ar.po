@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Enigma2 Arab translation for SubsSupport Plugin\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 14:58+0100\n"
+"POT-Creation-Date: 2026-12-29 16:58+0100\n"
 "PO-Revision-Date: 2018-11-09 18:31+0000\n"
 "Last-Translator: mosad <abo-mishal@hotmail.com>\n"
 "Language-Team: mosad\n"
@@ -204,9 +204,6 @@ msgstr ""
 
 msgid "Choose Subtitles"
 msgstr "اختر الترجمة المصاحبة"
-
-msgid "Choose from downloaded subtitles"
-msgstr "اختر من ملفات الترجمة التي تم تحميلها"
 
 msgid "Choose from embedded subtitles"
 msgstr "اختر من ملفات الترجمة المدمجة"
@@ -638,9 +635,6 @@ msgstr "لم يتم العثور على ترجمات مصاحبة :("
 msgid "No subtitles left"
 msgstr ""
 
-msgid "No tagline available"
-msgstr ""
-
 msgid "No."
 msgstr ""
 
@@ -935,6 +929,9 @@ msgstr ""
 msgid "Saved delay of this event applied: %+.1f s"
 msgstr ""
 
+msgid "Saves as UTF-8 SubRip, the original is kept as .bak."
+msgstr ""
+
 msgid "Search"
 msgstr "بحث"
 
@@ -1115,6 +1112,9 @@ msgstr "إعدادات بلج إنز الترجمة"
 msgid "Subtitle"
 msgstr "الترجمة"
 
+msgid "Subtitle picker"
+msgstr ""
+
 #, python-format
 msgid "Subtitle saved: %s"
 msgstr ""
@@ -1158,6 +1158,9 @@ msgstr ""
 msgid ""
 "Subtitles loaded:\n"
 "%s"
+msgstr ""
+
+msgid "Subtitles menu"
 msgstr ""
 
 msgid "Subtitles provider timeout"
@@ -1207,6 +1210,9 @@ msgstr "قائمة التبديل"
 msgid "Sync delay"
 msgstr "مزامنة التأخير"
 
+msgid "Sync to event"
+msgstr ""
+
 msgid "TMDB Scraper"
 msgstr ""
 
@@ -1226,10 +1232,6 @@ msgid "Test login"
 msgstr ""
 
 msgid "Thai"
-msgstr ""
-
-#, python-format
-msgid "The file is saved as UTF-8 SubRip (%s), the original is kept as .bak."
 msgstr ""
 
 msgid ""

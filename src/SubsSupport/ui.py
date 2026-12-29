@@ -7,6 +7,7 @@ from Screens.Screen import Screen
 from Screens.Setup import Setup, setupDom
 
 from . import PluginLanguageDomain, _, __version__
+from .footer import Footer
 from .settings import ConfigFinalText
 
 
@@ -63,10 +64,6 @@ class SubsSupportStart(Screen):
 
 	skin = """
 		<screen position="center,center" size="600,250" resolution="1280,720">
-			<eLabel position="14,212" size="5,26" backgroundColor="#00d02020" zPosition="1" />
-			<widget source="key_red" render="Label" position="25,212" size="250,26" font="Regular;18" valign="center" noWrap="1" transparent="1" zPosition="2" />
-			<eLabel position="304,212" size="5,26" backgroundColor="#002050d0" zPosition="1" />
-			<widget source="key_blue" render="Label" position="315,212" size="250,26" font="Regular;18" valign="center" noWrap="1" transparent="1" zPosition="2" />
 			<widget source="menuList" render="Listbox" scrollbarMode="showOnDemand" position="10,20" size="580,180" zPosition="3" transparent="1">
 				<convert type="TemplatedMultiContent">
 					{"template": [
@@ -79,8 +76,7 @@ class SubsSupportStart(Screen):
 					}
 				</convert>
 			</widget>
-		</screen>
-		"""
+		""" + Footer.skin(600, 213, ("red", "blue"), ("INFO", "OK", "EXIT")) + "</screen>"
 
 	def __init__(self, session, descriptors):
 		Screen.__init__(self, session)
@@ -99,7 +95,7 @@ class SubsSupportStart(Screen):
 			"info": self.openInfo,
 		})
 		self.onLayoutFinish.append(self.layoutFinished)
-		self.setTitle("SubsSupport")
+		self.setTitle(f"SubsSupport {__version__}")
 
 	def openInfo(self):
 		from .about import SubsSupportAbout  # Loaded when it is opened.
@@ -114,7 +110,7 @@ class SubsSupportStart(Screen):
 
 class SubsSupportSettings(Screen):
 	skin = """
-		<screen position="center,center" size="600,280" resolution="1280,720">
+		<screen position="center,center" size="600,312" resolution="1280,720">
 			<widget source="menuList" render="Listbox" scrollbarMode="showOnDemand" position="10,20" size="580,240" zPosition="3" transparent="1" >
 				<convert type="TemplatedMultiContent">
 					{"templates":
@@ -127,22 +123,23 @@ class SubsSupportSettings(Screen):
 					}
 				</convert>
 			</widget>
-		</screen>
-		"""
+		""" + Footer.skin(600, 279, ("red",), ("OK", "EXIT")) + "</screen>"
 
 	def __init__(self, session, searchSettings):
 		Screen.__init__(self, session)
 		self.searchSettings = searchSettings
 		self["menuList"] = List()
-		self["actionmap"] = ActionMap(["OkCancelActions", "DirectionActions"],
+		self["key_red"] = StaticText(_("Close"))
+		self["actionmap"] = ActionMap(["OkCancelActions", "DirectionActions", "ColorActions"],
 		{
 			"up": self["menuList"].selectPrevious,
 			"down": self["menuList"].selectNext,
 			"ok": self.confirmSelection,
 			"cancel": self.close,
+			"red": self.close,
 		})
 		self.onLayoutFinish.append(self.layoutFinished)
-		self.setTitle("%s (%s)" % (_("SubsSupport settings"), __version__))
+		self.setTitle(_("Subtitles settings"))
 
 	def layoutFinished(self):
 		self["menuList"].setList([  # The second value is the key in setup.xml.

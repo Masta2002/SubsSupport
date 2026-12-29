@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SubsSupport _ enigma2-plugin by mx3L\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 14:58+0100\n"
+"POT-Creation-Date: 2026-12-29 16:58+0100\n"
 "PO-Revision-Date: 2026-10-02 20:30+0200\n"
 "Last-Translator: Mr.Servo <mrservo via GitHub.com>\n"
 "Language-Team: OpenSPA <openspa.info>\n"
@@ -155,7 +155,7 @@ msgid "Bulgarian"
 msgstr "Bulgarisch"
 
 msgid "Cancel"
-msgstr "Abbruch"
+msgstr "Abbrechen"
 
 msgid "Cannot clean up subtitles"
 msgstr "Untertitel können nicht bereinigt werden"
@@ -208,14 +208,11 @@ msgstr "Chinesisch"
 msgid "Choose Subtitles"
 msgstr "Untertitel auswählen"
 
-msgid "Choose from downloaded subtitles"
-msgstr "Wählen Sie aus heruntergeladenen Untertiteln"
-
 msgid "Choose from embedded subtitles"
-msgstr "Wählen Sie aus eingebundenen Untertiteln"
+msgstr "Eingebettete Untertitel"
 
 msgid "Choose from web subtitles"
-msgstr "Wählen Sie aus Web-Untertiteln"
+msgstr "Im Internet suchen"
 
 msgid "Choose subtitles"
 msgstr "Untertitel auswählen"
@@ -270,7 +267,7 @@ msgid "Do you want to show this message again?"
 msgstr "Möchten Sie diese Meldung erneut anzeigen?"
 
 msgid "Download (more...)"
-msgstr "Herunterladen (mehr...)"
+msgstr "Download (mehr...)"
 
 msgid "Download (next to video)"
 msgstr "Download (neben dem Video)"
@@ -297,7 +294,7 @@ msgid "Download date"
 msgstr "Downloaddatum"
 
 msgid "Download options"
-msgstr "Optionen herunterladen"
+msgstr "Download-Optionen"
 
 msgid "Download subtitles for your videos"
 msgstr "Untertitel für Ihre Videos herunterladen"
@@ -306,7 +303,7 @@ msgid "Downloaded Subtitles"
 msgstr "Heruntergeladene Untertitel"
 
 msgid "Downloaded Subtitles - Settings"
-msgstr "Heruntergeladene Untertitel - Einstellungen"
+msgstr "Verlauf - Einstellungen"
 
 msgid "Downloading images in background..."
 msgstr "Bilder werden im Hintergrund heruntergeladen..."
@@ -327,7 +324,7 @@ msgid "Edit download path"
 msgstr "Bearbeite Download-Pfad"
 
 msgid "Embedded Subtitles"
-msgstr "Eingebundene Untertitel"
+msgstr "Eingebettete Untertitel"
 
 msgid "Embedded subtitles settings"
 msgstr "Eingebettete Untertitel"
@@ -641,9 +638,6 @@ msgstr "Keine Untertitel gefunden :("
 msgid "No subtitles left"
 msgstr "Keine Untertitel übrig"
 
-msgid "No tagline available"
-msgstr "Kein Slogan verfügbar"
-
 msgid "No."
 msgstr "Nr."
 
@@ -938,6 +932,9 @@ msgstr "Gespeicherte Verzögerung des Senders angewendet: %+.1f s"
 msgid "Saved delay of this event applied: %+.1f s"
 msgstr "Gespeicherte Verzögerung der Sendung angewendet: %+.1f s"
 
+msgid "Saves as UTF-8 SubRip, the original is kept as .bak."
+msgstr "Speichert als UTF-8-SubRip, das Original bleibt als .bak."
+
 msgid "Search"
 msgstr "Suche"
 
@@ -1120,6 +1117,9 @@ msgstr "SubsSupport-Einstellungen"
 msgid "Subtitle"
 msgstr "Untertitel"
 
+msgid "Subtitle picker"
+msgstr "Untertitelauswahl"
+
 #, python-format
 msgid "Subtitle saved: %s"
 msgstr "Untertitel gespeichert: %s"
@@ -1173,6 +1173,9 @@ msgstr ""
 "Untertitel geladen:\n"
 "%s"
 
+msgid "Subtitles menu"
+msgstr "Untertitelmenü"
+
 msgid "Subtitles provider timeout"
 msgstr "Zeitüberschreitung des Untertitelanbieters"
 
@@ -1183,13 +1186,13 @@ msgid "Subtitles search settings"
 msgstr "Einstellungen für die Untertitelsuche"
 
 msgid "Subtitles setting"
-msgstr "Einstellung der Untertitel"
+msgstr "Untertitel-Einstellungen"
 
 msgid "Subtitles settings"
 msgstr "Untertitel-Einstellungen"
 
 msgid "Subtitles settings (embedded)"
-msgstr "Untertitel-Einstellungen (eingebunden)"
+msgstr "Untertitel-Einstellungen (eingebettet)"
 
 msgid "Subtitles temp path"
 msgstr "Untertitel temp Pfad"
@@ -1222,6 +1225,9 @@ msgstr "Liste wechseln"
 msgid "Sync delay"
 msgstr "Sync-Verzögerung"
 
+msgid "Sync to event"
+msgstr "Mit Sendung abgleichen"
+
 msgid "TMDB Scraper"
 msgstr "TMDB-Suche"
 
@@ -1242,10 +1248,6 @@ msgstr "Login testen"
 
 msgid "Thai"
 msgstr "Thailändisch"
-
-#, python-format
-msgid "The file is saved as UTF-8 SubRip (%s), the original is kept as .bak."
-msgstr "Die Datei wird als UTF-8-SubRip (%s) gespeichert, das Original bleibt als .bak erhalten."
 
 msgid ""
 "There are more subtitles in unpacked archive\n"
@@ -1318,7 +1320,7 @@ msgid "Unknown Title"
 msgstr "Unbekannter Titel"
 
 msgid "Update"
-msgstr "Update"
+msgstr "Bearbeiten"
 
 msgid "Update Search params"
 msgstr "Suchparameter aktualisieren"
@@ -1481,7 +1483,7 @@ msgid "download limit reached"
 msgstr "Download-Limit erreicht"
 
 msgid "downloading subtitles..."
-msgstr "lade Untertiteln herunter..."
+msgstr "Untertitel werden heruntergeladen..."
 
 msgid "downloads are blocked for now"
 msgstr "Downloads sind zurzeit gesperrt"

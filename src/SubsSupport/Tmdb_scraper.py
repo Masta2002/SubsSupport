@@ -92,18 +92,19 @@ def parse_search(html):
     _log("found %d results" % len(movie_cards))
 
     movies_data = []
+    seen = set()  # a title can be in more than one section
     for index, card in enumerate(movie_cards, 1):
         try:
             a_tag = card.select_one('a[href^="/movie/"]') or card.select_one('a[href^="/tv/"]')
-            if not a_tag:
+            if not a_tag or a_tag["href"] in seen:
                 continue
+            seen.add(a_tag["href"])
             movie = {"title": extract_title_from_card(card)}
 
             alt_title = extract_alternative_title(card)
             if alt_title:
                 movie["alternative_title"] = alt_title
-            if a_tag and a_tag.has_attr("href"):
-                movie["url"] = TMDB_URL + a_tag["href"]
+            movie["url"] = TMDB_URL + a_tag["href"]
 
             release_date = card.select_one("span.release_date")
             if release_date:
@@ -130,44 +131,29 @@ def parse_search(html):
     return movies_data
 
 
-def parse_images(html, size):
-    """Image urls of one size from an images page (logos, posters)."""
-    section = html and BeautifulSoup(html, "html.parser").find("section", class_="panel user_images")
-    if not section:
-        return []
-    return [img["src"] for img in section.select('img[src*="%s"]' % size) if img.has_attr("src")]
+def first_items(html, start, item, count):
+    """The part of a page with the first items of a list: parsing the whole page of a long series takes several seconds on a box."""
+    first = html.find(start) if html else -1
+    if first < 0:
+        return b""
+    end = first
+    for x in range(count):
+        end = html.find(item, end + 1)
+        if end < 0:
+            return html[first:]
+    return html[first:end]
 
 
-def parse_trailers(html):
-    section = html and BeautifulSoup(html, "html.parser").find("section", class_="panel video")
-    if not section:
-        return []
-
-    trailers = []
-    for element in section.find_all("div", class_="video card default"):
-        trailer = {}
-        play_button = element.find("a", class_="play_trailer")
-        if play_button and play_button.has_attr("data-id"):
-            trailer["youtube_id"] = play_button["data-id"]
-            trailer["youtube_url"] = "https://www.youtube.com/watch?v=%s" % play_button["data-id"]
-        if play_button and play_button.has_attr("data-site"):
-            trailer["site"] = play_button["data-site"]
-        for key, tag, cls in (("title", "h2", None), ("details", "h3", "sub"), ("channel", "h4", None)):
-            found = element.find(tag, class_=cls) if cls else element.find(tag)
-            if found:
-                trailer[key] = found.get_text(strip=True)
-        if trailer:
-            trailers.append(trailer)
-    return trailers
+def parse_image(html, size):
+    """Url of the first image of a size from an images page (logos, posters)."""
+    part = first_items(html, b'<section class="panel user_images', b"</li>", 1)
+    image = part and BeautifulSoup(part, "html.parser").select_one('img[src*="%s"]' % size)
+    return image["src"] if image else None
 
 
 def parse_cast(html):
-    section = html and BeautifulSoup(html, "html.parser").find("section", class_="panel pad")
-    if not section:
-        return []
-
     cast = []
-    for element in section.find_all("li", attrs={"data-order": True})[:6]:
+    for element in BeautifulSoup(first_items(html, b"<li data-order=", b"<li data-order=", 6), "html.parser").find_all("li", attrs={"data-order": True}):
         actor = {}
         name = element.select_one("div.info p a")
         if name:
@@ -184,7 +170,7 @@ def parse_cast(html):
 
 
 def parse_details(pages):
-    """Details from the fetched pages: main, logos, posters, trailers, cast (None when missing)."""
+    """Details from the fetched pages: main, logos, posters, cast (None when missing)."""
     if not pages[0]:
         return None
     soup = BeautifulSoup(pages[0], "html.parser")
@@ -217,13 +203,10 @@ def parse_details(pages):
             details["poster_url"] = poster["src"]
 
         for (key, size), html in zip(IMAGE_KINDS, pages[1:3]):
-            images = parse_images(html, size)
-            if images:
-                details[key] = images
-        trailers = parse_trailers(pages[3])
-        if trailers:
-            details["trailers"] = trailers
-        cast = parse_cast(pages[4])
+            image = parse_image(html, size)
+            if image:
+                details[key] = [image]
+        cast = parse_cast(pages[3])
         if cast:
             details["cast"] = cast
 
@@ -261,6 +244,6 @@ def search_movies(title):
 def movie_details(movie_url):
     """Deferred firing with the details of a movie/tv page (None when the page is not available)."""
     urls = [movie_url, movie_url + "/images/logos", movie_url + "/images/posters",
-            movie_url + "/videos?active_nav_item=Trailers", movie_url + "/cast"]
+            movie_url + "/cast"]
     d = DeferredList([_fetch(url) for url in urls], consumeErrors=True)
     return d.addCallback(lambda results: deferToThread(parse_details, [html if ok else None for ok, html in results]))

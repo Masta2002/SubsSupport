@@ -16,6 +16,7 @@
 #
 #################################################################################
 from . import _
+from .footer import Footer
 from io import BytesIO
 import os
 from urllib.parse import quote, urlencode
@@ -152,7 +153,7 @@ class MyConfigList(ConfigList):
 
 class MyLanguageSelection(Screen):
     skin = """
-    <screen name="MyLanguageSelection" position="center,center" size="380,400" title="Language selection" zPosition="3" resolution="1280,720">
+    <screen name="MyLanguageSelection" position="center,center" size="380,440" title="Language selection" zPosition="3" resolution="1280,720">
         <widget source="languages" render="Listbox" position="0,0" size="380,400" scrollbarMode="showOnDemand">
             <convert type="TemplatedMultiContent">
                 {"template": [
@@ -164,8 +165,7 @@ class MyLanguageSelection(Screen):
                 }
             </convert>
         </widget>
-    </screen>
-    """
+    """ + Footer.skin(380, 408, (), ("OK", "EXIT")) + "</screen>"
 
     LANGUAGE_LIST = []
 

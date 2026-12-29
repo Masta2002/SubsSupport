@@ -63,7 +63,20 @@ class TestTitles(unittest.TestCase):
         self.assertTrue(u.releaseYearMatch('Movie.1920x1080.srt', 'Movie', '2017'))
 
 
+class TestReleaseName(unittest.TestCase):
+
+    def test_onlyKnownExtensionsAreRemoved(self):
+        self.assertEqual(u.releaseName('Movie.2026.WEB.H264-GROUP'), 'Movie.2026.WEB.H264-GROUP')
+        self.assertEqual(u.releaseName('Movie.x264-GROUP.SRT'), 'Movie.x264-GROUP')
+        self.assertEqual(u.releaseName('Movie.x264-GROUP.zip'), 'Movie.x264-GROUP')
+
+
 class TestLanguages(unittest.TestCase):
+
+    def test_everyCountryHasAFlag(self):
+        folder = os.path.join(os.path.dirname(u.__file__), '..', 'img', 'countries')
+        countries = set(u.LANG_COUNTRY.values()) | {'UNK'}
+        self.assertEqual([x for x in sorted(countries) if not os.path.isfile(os.path.join(folder, x + '.png'))], [])
 
     def test_lang_code(self):
         self.assertEqual(u.langCode('English'), 'en')

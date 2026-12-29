@@ -34,6 +34,7 @@ from Components.Label import Label
 from Components.MenuList import MenuList
 from Components.Pixmap import Pixmap
 from Components.Renderer.Listbox import Listbox
+from Components.ScrollLabel import ScrollLabel
 from Components.MultiContent import MultiContentEntryText
 from Components.ServiceEventTracker import ServiceEventTracker
 from Components.Sources.Boolean import Boolean
@@ -55,6 +56,7 @@ from Tools.ISO639 import LanguageCodes
 from Tools.LoadPixmap import LoadPixmap
 from Components.FileList import FileList
 from .compat import eConnectCallback
+from .footer import Footer
 from .e2_utils import downloadPage, fetch, messageCB, MyLanguageSelection, \
     Captcha, DelayMessageBox, MyConfigList, getFps, fps_float, \
     BaseMenuScreen, getDesktopSize, getSkinScale, scaled
@@ -67,7 +69,7 @@ from .process import SubsLoader, DecodeError, ParseError, ParserNotFoundError, \
     LoadError
 from .searchsubs import Messages
 from .seek import SubsSeeker, SubtitlesErrors, rankRelease
-from .seekers.utilities import detectSearchParams, languageTranslate
+from .seekers.utilities import allLang, detectSearchParams, languageTranslate, releaseName
 from skin import parseColor, parsePosition
 from .settings import ALL_LANGUAGES_ENCODINGS, E2SettingsProvider, ENCODINGS, initSubsSettings
 from .seekers.utilities import SimpleLogger
@@ -252,10 +254,12 @@ class SubsStatusScreen(Screen, HelpableScreen):
         <screen position="%d,%d" size="%d,%d" zPosition="5" backgroundColor="transparent" flags="wfNoBorder">
             <widget source="delay" render="Label" position="%d,%d" size="%d,%d" valign="top" halign="left" font="Regular;%d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
             <widget source="fps" render="Label" position="%d,%d" size="%d,%d" valign="top" halign="right" font="Regular;%d" transparent="1" foregroundColor="#6F9EF5" shadowColor="#40101010" shadowOffset="2,2" />
+            %s
         </screen>""" % (
                 windowPos[0], windowPos[1], windowSize[0], windowSize[1],
                 delayPos[0], delayPos[1], delaySize[0], delaySize[1], fontSize,
-                fpsPos[0], fpsPos[1], fpsSize[0], fpsSize[1], fontSize
+                fpsPos[0], fpsPos[1], fpsSize[0], fpsSize[1], fontSize,
+                Footer.skin(1152, 50, ("red", "blue"), ("OK", "EXIT"), scale=getSkinScale(), line=False)
                 )
 
         Screen.__init__(self, session)
@@ -273,6 +277,8 @@ class SubsStatusScreen(Screen, HelpableScreen):
         self.fpsChoices = ["23.976", "23.980", "24.000", "25.000", "29.970", "30.000"]
         self['fps'] = StaticText()
         self['delay'] = StaticText()
+        self['key_red'] = StaticText(_("Reset"))
+        self['key_blue'] = StaticText(_("Subtitles FPS"))
         self['SubsArrowActions'] = HelpableActionMap(self, "DirectionActions",
         {
             'right': (self.nextSubDelay, _("jump to next subtitle")),
@@ -1706,14 +1712,14 @@ class PanelList(MenuList):
 
 def PanelListEntry(name, mode):
     res = [(name, mode)]
-    res.append(MultiContentEntryText(pos=scaled(5, 5), size=scaled(485, 25), font=0, flags=RT_VALIGN_CENTER, text=name))
+    res.append(MultiContentEntryText(pos=scaled(5, 0), size=scaled(485, 28), font=0, flags=RT_VALIGN_CENTER, text=name))
     return res
 
 
 def PanelColorListEntry(name, value, colorName, colorValue, sizePanelX):
     res = [(name)]
-    res.append(MultiContentEntryText(pos=scaled(0, 5), size=scaled(sizePanelX, 30), font=1, flags=RT_HALIGN_LEFT, text=name, color=colorName))
-    res.append(MultiContentEntryText(pos=scaled(0, 5), size=scaled(sizePanelX, 30), font=1, flags=RT_HALIGN_RIGHT, text=value, color=colorValue))
+    res.append(MultiContentEntryText(pos=scaled(0, 0), size=scaled(sizePanelX, 25), font=1, flags=RT_HALIGN_LEFT | RT_VALIGN_CENTER, text=name, color=colorName))
+    res.append(MultiContentEntryText(pos=scaled(0, 0), size=scaled(sizePanelX, 25), font=1, flags=RT_HALIGN_RIGHT | RT_VALIGN_CENTER, text=value, color=colorValue))
     return res
 
 
@@ -1749,14 +1755,13 @@ def openSubsSearch(session, subsSettings, videoPath, titleList, callback):
 
 class SubsMenu(Screen):
     skin = """
-        <screen position="center,center" size="500,400" zPosition="1" resolution="1280,720">
+        <screen position="center,center" size="500,418" zPosition="1" resolution="1280,720">
             <widget name="title_label" position="0,5" size="500,35" valign="center" halign="center" font="Regular;25" transparent="1" foregroundColor="white" />
             <widget name="subfile_label" position="0,50" size="500,50" valign="center" halign="center" font="Regular;22" transparent="1" foregroundColor="#DAA520" />
             <widget name="subfile_list" position="center,100" size="300,30" transparent="1" />
             <eLabel position="5,135" size="490,1" backgroundColor="#999999" />
             <widget name="menu_list" position="0,140" size="500,235" transparent="1" scrollbarMode="showOnDemand" />
-            <widget name="copyright" position="10,375" size="480,20" valign="center" halign="center" font="Regular;15" transparent="1" foregroundColor="white" />
-        </screen>"""
+            """ + Footer.skin(500, 385, (), ("OK", "EXIT")) + "</screen>"
 
     def __init__(self, session, infobar, subfile=None, subdir=None, encoding=None, embeddedSupport=False, embeddedEnabled=False, searchSupport=False):
         Screen.__init__(self, session)
@@ -1822,7 +1827,7 @@ class SubsMenu(Screen):
         self["subfile_list"].selectionEnabled(False)
 
     def initTitle(self):
-        self.setTitle("SubsSupport %s" % __version__)
+        self.setTitle(_("Subtitles menu"))
 
     def initGUI(self):
         self.initSubInfo()
@@ -1978,7 +1983,7 @@ class SubsCleanup(BaseMenuScreen):
             getConfigListEntry(_("Fix overlapping times"), settings.overlaps,
                                _("Ends a subtitle when the next one starts, subtitles starting at the same time are merged.")),
         ])
-        self["footnote"].setText(_("The file is saved as UTF-8 SubRip (%s), the original is kept as .bak.") % os.path.basename(cleanup.outputPath(self.subsPath)))
+        self["footnote"].setText(_("Saves as UTF-8 SubRip, the original is kept as .bak."))
         self.updateDescription()
 
     def __readCues(self):
@@ -2136,8 +2141,8 @@ class TMDBScraperScreen(Screen):
        <convert type="TemplatedMultiContent">
                         {"templates":
                             {"default": (150, [
-MultiContentEntryPixmapAlphaBlend(pos = (5, 5), size = (96, 140), png = 0, flags=BT_SCALE),
-MultiContentEntryText(pos = (120, 10), size = (600, 40), font = 0, flags = RT_HALIGN_LEFT, text = 1),
+MultiContentEntryPixmapAlphaBlend(pos = (5, 5), size = (96, 140), png = 1, flags=BT_SCALE),
+MultiContentEntryText(pos = (120, 10), size = (600, 40), font = 0, flags = RT_HALIGN_LEFT, text = 0),
 MultiContentEntryText(pos = (120, 50), size = (600, 30), font = 1, flags = RT_HALIGN_LEFT, text = 2),
 MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HALIGN_LEFT|RT_WRAP, text = 3),
                             ], True, "showOnDemand"),
@@ -2147,16 +2152,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                         }
         </convert>
        </widget>
-       <ePixmap pixmap="skin_default/buttons/key_red.png" position="10,621" size="52,38" transparent="1" alphatest="on" scale="1" />
-       <widget name="key_red" position="70,620" size="195,40" valign="center" halign="left" font="Regular;28" transparent="1" foregroundColor="white" />
-       <ePixmap pixmap="skin_default/buttons/key_green.png" position="270,621" size="52,38" transparent="1" alphatest="on" scale="1" />
-       <widget name="key_green" position="330,620" size="195,40" valign="center" halign="left" font="Regular;28" transparent="1" foregroundColor="white" />
-       <ePixmap pixmap="skin_default/buttons/key_yellow.png" position="530,621" size="52,38" transparent="1" alphatest="on" scale="1" />
-       <widget name="key_yellow" position="590,620" size="195,40" valign="center" halign="left" font="Regular;28" transparent="1" foregroundColor="white" />
-       <ePixmap pixmap="skin_default/buttons/key_blue.png" position="790,621" size="52,38" transparent="1" alphatest="on" scale="1" />
-       <widget name="key_blue" position="850,620" size="195,40" valign="center" halign="left" font="Regular;28" transparent="1" foregroundColor="white" />
-</screen>
-            """
+            """ + Footer.skin(700, 414, ("red", "green", "yellow", "blue"), ("OK", "EXIT"), scale=1.5, labels=True) + "</screen>"
 
     def __init__(self, session, eventList, settings):
         Screen.__init__(self, session)
@@ -2272,38 +2268,26 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                     poster_pixmap = None
 
             # Create list entry
-            listItems.append((poster_pixmap, title, formatted_date, overview))
+            # the title first: Enigma2 cannot select a row whose first field is None
+            listItems.append((title, poster_pixmap, formatted_date, overview))
 
         self["list"].setList(listItems)
         self.downloadAllPosters()
 
     def updateMovieListDelayed(self):
-        """Update the movie list with a delay to prevent flickering"""
-        if self.posterUpdateQueue:
-            idx = self.posterUpdateQueue.pop(0)
-
-            # Update just the specific item in the list
-            current_list = self["list"].list
-            if idx < len(current_list):
-                poster_path = os.path.join(self.tmpPosterPath, f"poster_{idx}.jpg")
-                if os.path.exists(poster_path):
-                    try:
-                        poster_pixmap = LoadPixmap(poster_path)
-                        # Update just this item
-                        item = list(current_list[idx])
-                        item[0] = poster_pixmap
-                        current_list[idx] = tuple(item)
-                        self["list"].updateList(current_list)
-                    except Exception:
-                        pass
-
-            # Continue with next item if queue not empty
-            if self.posterUpdateQueue:
-                self.posterUpdateTimer.start(200, True)  # 200ms delay
-            else:
-                self.posterUpdateTimerRunning = False
-        else:
-            self.posterUpdateTimerRunning = False
+        """Show all posters which have arrived since the last call at once"""
+        indexes, self.posterUpdateQueue = self.posterUpdateQueue, []
+        self.posterUpdateTimerRunning = False
+        movies = self["list"].list
+        changed = False
+        for idx in indexes:
+            posterPath = os.path.join(self.tmpPosterPath, f"poster_{idx}.jpg")
+            if idx < len(movies) and os.path.exists(posterPath):
+                title, poster, date, overview = movies[idx]
+                movies[idx] = (title, LoadPixmap(posterPath), date, overview)
+                changed = True
+        if changed:
+            self["list"].updateList(movies)
 
     def clearPosters(self):
         """Clear all existing posters from the temp directory"""
@@ -2472,46 +2456,47 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
         folder_name = f"{title}_{release_year}"
         images_folder = os.path.join(self.imagesPath, folder_name)
 
-        self.session.open(MovieDetailsScreen, details, images_folder)
+        download = None
+        if not os.path.exists(os.path.join(images_folder, "poster.jpg")):
+            download = downloadMovieImages(details, title, release_year, self.imagesPath)
+        self.session.open(MovieDetailsScreen, details, images_folder, download)
 
 
 class MovieDetailsScreen(Screen):
     skin = """
         <screen position="center,center" size="1200,750" title="Movie Details" zPosition="10" resolution="1920,1080">
-            <widget name="poster" position="952,86" size="220,330" zPosition="2" scale="1" />
-            <widget name="logo" position="983,26" size="150,50" zPosition="2" scale="1" />
-            <widget name="title" position="10,5" size="900,50" font="Regular;40" halign="left" />
-            <widget name="tagline" position="10,60" size="900,40" font="Regular;32" halign="left" />
-            <widget name="rating" position="10,110" size="500,40" font="Regular;34" halign="left" />
-            <widget name="runtime" position="10,160" size="500,40" font="Regular;34" halign="left" />
-            <widget name="adult" position="10,210" size="500,40" font="Regular;34" halign="left" />
-            <widget name="genres" position="10,260" size="800,40" font="Regular;34" halign="left" />
-            <widget name="overview" position="10,590" size="978,156" font="Regular;30" halign="left" valign="top" />
-            <widget name="cast1" position="10,310" size="132,132" zPosition="2" scale="1" />
-            <widget name="cast1_name" position="147,310" size="132,132" font="Regular;24" halign="center" />
-            <widget name="cast2" position="10,447" size="132,132" zPosition="2" scale="1" />
-            <widget name="cast2_name" position="147,447" size="132,132" font="Regular;24" halign="center" />
-            <widget name="cast3" position="310,310" size="132,132" zPosition="2" scale="1" />
-            <widget name="cast3_name" position="447,310" size="132,132" font="Regular;24" halign="center" />
-            <widget name="cast4" position="310,447" size="132,132" zPosition="2" scale="1" />
-            <widget name="cast4_name" position="447,447" size="132,132" font="Regular;24" halign="center" />
-            <ePixmap pixmap="skin_default/buttons/key_red.png" position="990,707" size="52,38" transparent="1" alphatest="on" scale="1" />
-            <widget source="key_red" render="Label" position="1050,705" size="140,40" font="Regular;30" halign="left" valign="center" transparent="1" />
-        </screen>
-        """
+            <widget name="logo" position="960,6" size="220,58" zPosition="2" alphatest="blend" scale="1" scaleFlags="scaleCenter" />
+            <widget name="poster" position="960,70" size="220,330" zPosition="2" scale="1" />
+            <widget name="title" position="10,8" size="920,52" font="Regular;38" halign="left" foregroundColor="#66BFFF" />
+            <widget name="tagline" position="10,62" size="920,38" font="Regular;28" halign="left" />
+            <widget name="rating" position="10,100" size="920,38" font="Regular;28" halign="left" />
+            <widget name="runtime" position="10,138" size="920,38" font="Regular;28" halign="left" />
+            <widget name="adult" position="10,176" size="920,38" font="Regular;28" halign="left" />
+            <widget name="genres" position="10,214" size="920,38" font="Regular;28" halign="left" />
+            <widget name="overview" position="10,264" size="920,190" font="Regular;28" halign="left" valign="top" />
+            <widget name="cast1" position="87,466" size="132,132" zPosition="2" scale="1" />
+            <widget name="cast1_name" position="10,602" size="287,70" font="Regular;24" halign="center" />
+            <widget name="cast2" position="384,466" size="132,132" zPosition="2" scale="1" />
+            <widget name="cast2_name" position="307,602" size="287,70" font="Regular;24" halign="center" />
+            <widget name="cast3" position="681,466" size="132,132" zPosition="2" scale="1" />
+            <widget name="cast3_name" position="604,602" size="287,70" font="Regular;24" halign="center" />
+            <widget name="cast4" position="978,466" size="132,132" zPosition="2" scale="1" />
+            <widget name="cast4_name" position="901,602" size="287,70" font="Regular;24" halign="center" />
+            """ + Footer.skin(800, 466, ("red",), ("OK", "EXIT"), scale=1.5) + "</screen>"
 
-    def __init__(self, session, details, images_folder):
+    def __init__(self, session, details, images_folder, download=None):
         Screen.__init__(self, session)
         self.setTitle(_("Movie Details"))
         self.details = details
         self.images_folder = images_folder
+        self.download = download  # Deferred of images still being loaded
         self["title"] = Label("")
         self["tagline"] = Label("")
         self["rating"] = Label("")
         self["runtime"] = Label("")
         self["adult"] = Label("")
         self["genres"] = Label("")
-        self["overview"] = Label("")
+        self["overview"] = ScrollLabel("")
         self["poster"] = Pixmap()
         self["logo"] = Pixmap()
         self["cast1"] = Pixmap()
@@ -2523,11 +2508,13 @@ class MovieDetailsScreen(Screen):
         self["cast4"] = Pixmap()
         self["cast4_name"] = Label("")
         self["key_red"] = StaticText(_("Close"))
-        self["actions"] = ActionMap(["OkCancelActions", "ColorActions"],
+        self["actions"] = ActionMap(["OkCancelActions", "ColorActions", "DirectionActions"],
         {
             "ok": self.close,
             "cancel": self.close,
             "red": self.close,
+            "up": self["overview"].pageUp,
+            "down": self["overview"].pageDown,
         })
         self.onLayoutFinish.append(self.loadData)
 
@@ -2535,21 +2522,30 @@ class MovieDetailsScreen(Screen):
         unknown = _("unknown")
         details = self.details
         self["title"].setText(details.get('title') or unknown)
-        self["tagline"].setText(details.get('tagline') or _("No tagline available"))
-        self["rating"].setText(_("Rating: ") + str(details.get('rating') or unknown))
+        self["tagline"].setText(details.get('tagline') or "")
+        rating = str(details.get('rating') or "")
+        self["rating"].setText(_("Rating: ") + (rating + " %" if rating.isdigit() else rating or unknown))
         self["runtime"].setText(_("Runtime: ") + str(details.get('runtime') or unknown))  # e.g. "2h 16m"
         self["adult"].setText(_("Adult Content: ") + (_("Yes") if details.get('adult_content') else _("No")))
         self["genres"].setText(_("Genres: ") + (", ".join(details.get('genres') or []) or _("No genres available")))
         self["overview"].setText(details.get('overview') or unknown)
 
-        # Load images
+        for i, actor in enumerate(details.get('cast', [])[:4]):
+            character = re.sub(r"\s*\(\d+ Episodes?\)$", "", actor.get('character') or "")  # a series adds "(58 Episodes)"
+            self["cast%d_name" % (i + 1)].setText(_("%s\nas %s") % (actor.get('name') or unknown, character or unknown))
+        if self.download:
+            self.download.addCallback(self.loadImages)
+        else:
+            self.loadImages()
+
+    def loadImages(self, result=None):
+        if not getattr(self, "instance", None):  # closed during the download
+            return
         self.loadImage("poster", "poster.jpg")
         self.loadImage("logo", "logo.png")
-
         # cast_<n>.jpg belongs to the n-th actor (see downloadMovieImages)
-        for i, actor in enumerate(self.details.get('cast', [])[:4]):
+        for i in range(4):
             self.loadImage("cast%d" % (i + 1), os.path.join("cast", "cast_%d.jpg" % (i + 1)))
-            self["cast%d_name" % (i + 1)].setText(_("%s\nas %s") % (actor.get('name') or unknown, actor.get('character') or unknown))
 
     def loadImage(self, widget_name, image_path):
         full_path = os.path.join(self.images_folder, image_path)
@@ -2601,25 +2597,7 @@ class SubsChooser(Screen):
     skin = """
         <screen position="center,center" size="800,470" zPosition="3" resolution="1280,720">
             <widget name="file_list" position="5,5" size="790,400" scrollbarMode="showOnDemand" />
-            <eLabel position="5,412" size="790,1" backgroundColor="#999999" />
-            <widget source="key_red_img" render="Pixmap" pixmap="skin_default/buttons/key_red.png" position="5,427" size="35,25" transparent="1" alphatest="on" scale="1">
-                <convert type="ConditionalShowHide" />
-            </widget>
-            <widget source="key_red" render="Label" position="45,418" size="150,44" font="Regular;17" halign="left" valign="center" foregroundColor="white" transparent="1" />
-            <widget source="key_green_img" render="Pixmap" pixmap="skin_default/buttons/key_green.png" position="203,427" size="35,25" transparent="1" alphatest="on" scale="1">
-                <convert type="ConditionalShowHide" />
-            </widget>
-            <widget source="key_green" render="Label" position="243,418" size="150,44" font="Regular;17" halign="left" valign="center" foregroundColor="white" transparent="1" />
-            <widget source="key_yellow_img" render="Pixmap" pixmap="skin_default/buttons/key_yellow.png" position="401,427" size="35,25" transparent="1" alphatest="on" scale="1">
-                <convert type="ConditionalShowHide" />
-            </widget>
-            <widget source="key_yellow" render="Label" position="441,418" size="150,44" font="Regular;17" halign="left" valign="center" foregroundColor="white" transparent="1" />
-            <widget source="key_blue_img" render="Pixmap" pixmap="skin_default/buttons/key_blue.png" position="599,427" size="35,25" transparent="1" alphatest="on" scale="1">
-                <convert type="ConditionalShowHide" />
-            </widget>
-            <widget source="key_blue" render="Label" position="639,418" size="150,44" font="Regular;17" halign="left" valign="center" foregroundColor="white" transparent="1" />
-        </screen>
-        """
+            """ + Footer.skin(800, 420, ("red", "green", "yellow", "blue"), ("OK", "EXIT"), height=44) + "</screen>"
 
     def __init__(self, session, subsSettings, subdir=None, embeddedSupport=False, searchSupport=False, historySupport=False, titleList=None):
         Screen.__init__(self, session)
@@ -2646,9 +2624,9 @@ class SubsChooser(Screen):
         videoName = ref and os.path.split(ref.getPath())[1]
         self["filename"] = StaticText(videoName)
         self["file_list"] = FileList(defaultDir)
-        keys = (("red", bool(self.embeddedList), _("Choose from embedded subtitles")),
+        keys = (("red", True, _("Choose from embedded subtitles") if self.embeddedList else _("Close")),
                 ("green", searchSupport, _("Search on TMDB")),
-                ("yellow", historySupport, _("Choose from downloaded subtitles")),
+                ("yellow", historySupport, _("History")),
                 ("blue", searchSupport, _("Choose from web subtitles")))
         for color, available, text in keys:
             self["key_%s" % color] = StaticText(text if available else "")
@@ -2695,6 +2673,8 @@ class SubsChooser(Screen):
     def embeddedSubsSelection(self):
         if self.embeddedList:
             self.session.openWithCallback(self.checkEmbeddedSubsSelection, SubsEmbeddedSelection)
+        else:
+            self.close()
 
     def tmdbScraperSelection(self):
         if not self.searchSupport:
@@ -2745,8 +2725,9 @@ class CountryFlags:
 class SubsDownloadedSelection(Screen):
     class InfoScreen(Screen):
         skin = """
-        <screen position = "center,center" size="650,200" zPosition="4" flags="wfNoBorder" backgroundColor="#333333" resolution="1280,720">
-            <widget source="path" render="Label" position="5,5" size="640,190" valign="center" halign="center" font="Regular;20"/>
+        <screen position = "center,center" size="650,200" zPosition="4" flags="wfNoBorder" resolution="1280,720">
+            <eLabel position="0,0" size="650,200" backgroundColor="#999999" zPosition="0" />
+            <widget source="path" render="Label" position="2,2" size="646,196" valign="center" halign="center" font="Regular;20" zPosition="1" />
         </screen>
         """
 
@@ -2763,27 +2744,21 @@ class SubsDownloadedSelection(Screen):
         <widget source="subtitles" render="Listbox" scrollbarMode="showOnDemand" position="5,55" size="690,355" zPosition="3" transparent="1" >
             <convert type="TemplatedMultiContent">
                 {"templates":
-                    {"default": (50, [
-                        MultiContentEntryPixmapAlphaBlend(pos = (0, 15),   size = (24, 24), png=0, flags=BT_SCALE), # key,
-                        MultiContentEntryText(pos = (30, 0),   size = (325, 50),  font = 0, flags = RT_HALIGN_CENTER|RT_VALIGN_CENTER|RT_WRAP, text=1, color=0xFF000004), # name,
-                        MultiContentEntryText(pos = (375, 0),  size = (140, 50),  font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 2, color=0xFF000004), # provider,
-                        MultiContentEntryText(pos = (520, 0), size = (170, 50), font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 3, color=0xFF000004), # date,
+                    {"default": (59, [
+                        MultiContentEntryPixmapAlphaBlend(pos = (4, 19),   size = (28, 21), png=0, flags=BT_SCALE), # key,
+                        MultiContentEntryText(pos = (40, 0),   size = (325, 59),  font = 1, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER|RT_WRAP, text=1, color=0xFF000004), # name,
+                        MultiContentEntryText(pos = (375, 0),  size = (140, 59),  font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 2, color=0xFF000004), # provider,
+                        MultiContentEntryText(pos = (520, 0), size = (170, 59), font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 3, color=0xFF000004), # date,
                     ], True, "showOnDemand"),
                     },
                 "fonts": [gFont("Regular", 19), gFont("Regular", 16)],
-                "itemHeight": 50
+                "itemHeight": 59
                 }
             </convert>
         </widget>
         <eLabel position="5,430" size="690,1" backgroundColor="#999999" />
         <widget source="entries_sum" render="Label" position = "10, 440" size="300,25" font="Regular;18" halign="left" foregroundColor="white" />
-        <eLabel position="5,470" size="690,1" backgroundColor="#999999" />
-        <ePixmap  pixmap="skin_default/buttons/key_info.png" position="10,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <ePixmap  pixmap="skin_default/buttons/key_red.png" position="50,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_red" render="Label" position = "90, 485" size="230,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-        <ePixmap pixmap="skin_default/buttons/key_blue.png" position="500,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_blue" render="Label" position = "540, 485" size="130,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-    </screen> """
+        """ + Footer.skin(700, 484, ("red", "blue"), ("INFO", "OK", "EXIT")) + "</screen>"
 
     def __init__(self, session, subtitles, historySettings, marked=None):
         Screen.__init__(self, session)
@@ -2930,8 +2905,8 @@ class SubsDownloadedSubtitlesMenu(BaseMenuScreen):
 
 class SubsEmbeddedSelection(Screen):
     skin = """
-    <screen name="SubsEmbeddedSelection" position="center,center" size="485,220" resolution="1280,720">
-        <widget source="streams" render="Listbox" scrollbarMode="showOnDemand" position="10,40" size="465,180" zPosition="3" transparent="1" >
+    <screen name="SubsEmbeddedSelection" position="center,center" size="485,262" resolution="1280,720">
+        <widget source="streams" render="Listbox" scrollbarMode="showOnDemand" position="10,10" size="465,210" zPosition="3" transparent="1" >
             <convert type="TemplatedMultiContent">
                 {"templates":
                     {"default": (25, [
@@ -2946,7 +2921,7 @@ class SubsEmbeddedSelection(Screen):
                 }
             </convert>
         </widget>
-    </screen>"""
+    """ + Footer.skin(485, 230, (), ("OK", "EXIT")) + "</screen>"
 
     def __init__(self, session):
         Screen.__init__(self, session)
@@ -2969,7 +2944,7 @@ class SubsEmbeddedSelection(Screen):
             try:
                 if x[4] != "und":
                     if x[4] in LanguageCodes:
-                        language = LanguageCodes[x[4]][0]
+                        language = _(LanguageCodes[x[4]][0])
                     else:
                         language = x[4]
             except Exception:
@@ -3577,8 +3552,10 @@ class BaseSuggestionsListScreen(Screen):
         desktopSize = getDesktopSize()
         windowSize = (int(0.35 * desktopSize[0]), 0.25 * desktopSize[1])
         fontSize = scaled(18)
+        itemHeight = int(1.35 * fontSize)
+        listHeight = int((windowSize[1] - (fontSize + 10 + 20 + int(0.05 * windowSize[1]))) / itemHeight) * itemHeight  # only complete rows
         self.skin = """
-            <screen position="%d, %d" size="%d,%d" backgroundColor="#33202020" flags="wfNoBorder" zPosition="6" >
+            <screen position="%d, %d" size="%d,%d" flags="wfNoBorder" zPosition="6" >
                 <widget source="suggestionstitle" render="Label" position = "0,0" size="%d, %d" font="Regular;%d" halign="center" valign="center" foregroundColor="%s" transparent="0" />
                 <widget source="suggestionslist" render="Listbox" position="%d,%d" size="%d, %d" scrollbarMode="showOnDemand" transparent="1" >
                     <convert type="TemplatedMultiContent">
@@ -3598,13 +3575,13 @@ class BaseSuggestionsListScreen(Screen):
             </screen>""" % (
                     positionX, int(0.03 * desktopSize[1]), windowSize[0], windowSize[1],
                     windowSize[0], fontSize + 10, fontSize, titleColor,
-                    int(0.05 * windowSize[0]), fontSize + 10 + 20, int(0.9 * windowSize[0]), windowSize[1] - (fontSize + 10 + 20 + int(0.05 * windowSize[1])),
-                    fontSize + 5,
-                    int(0.9 * windowSize[0]), fontSize + 10,
-                    fontSize + 5,
-                    int(0.9 * windowSize[0]), fontSize + 10,
+                    int(0.05 * windowSize[0]), fontSize + 10 + 20, int(0.9 * windowSize[0]), listHeight,
+                    itemHeight,
+                    int(0.9 * windowSize[0]), itemHeight,
+                    itemHeight,
+                    int(0.9 * windowSize[0]), itemHeight,
                     fontSize,
-                    fontSize + 5)
+                    itemHeight)
         Screen.__init__(self, session)
         self.list = []
         self["suggestionslist"] = List(self.list)
@@ -3674,14 +3651,14 @@ class SuggestionsListScreen(BaseSuggestionsListScreen):
     def __init__(self, session, configTextWithSuggestions):
         title = _("Suggestions") + " (" + _("press green") + ")"
         positionX = getDesktopSize()[0] * 0.6
-        BaseSuggestionsListScreen.__init__(self, session, title, configTextWithSuggestions, positionX, 'green')
+        BaseSuggestionsListScreen.__init__(self, session, title, configTextWithSuggestions, positionX, '#40c040')
 
 
 class HistoryListScreen(BaseSuggestionsListScreen):
     def __init__(self, session, configTextWithSuggestions):
         title = _("History") + " (" + _("press red") + ")"
         positionX = getDesktopSize()[0] * 0.05
-        BaseSuggestionsListScreen.__init__(self, session, title, configTextWithSuggestions, positionX, 'red')
+        BaseSuggestionsListScreen.__init__(self, session, title, configTextWithSuggestions, positionX, '#ff5050')
 
 
 class Message:
@@ -3859,14 +3836,14 @@ class SubsSearchDownloadOptions(Screen, ConfigListScreen):
         self["config"].setList(configList)
 
     def updateDescription(self):
-        self["description"].text = "%s / %s" % (self.dpath, self.fname)
+        self["description"].text = os.path.join(self.dpath, self.fname)
 
     def updateFName(self):
         fname = None
         if self.configSaveAs.value == "video":
             fname = os.path.splitext(os.path.basename(self.vPath))[0]
         elif self.configSaveAs.value == "version":
-            fname = os.path.splitext(self.subtitle['filename'])[0]
+            fname = releaseName(self.subtitle['filename'])
         if self.configAddLang.value and self.configSaveAs.value != "custom":
             fname = "%s.%s" % (fname, languageTranslate(self.subtitle['language_name'], 0, 2))
         if fname:
@@ -3949,10 +3926,11 @@ class SubsSearchDownloadOptions(Screen, ConfigListScreen):
 
 class SubsSearchContextMenu(Screen):
     skin = """
-        <screen position="center,center" size="400,350" zPosition="5" flags="wfNoBorder" resolution="1280,720">
-            <eLabel position="0,0" size="400,350" backgroundColor="#999999" zPosition="0" />
-            <widget source="subtitle_release" render="Label" position="5,5" size="390,50" valign="center" halign="center" font="Regular;19" foregroundColor="#66BFFF" zPosition="1" />
-            <widget source="context_menu" render="Listbox" position="5,60" size="390,285" scrollbarMode="showNever" zPosition="1">
+        <screen position="center,center" size="400,384" zPosition="5" flags="wfNoBorder" resolution="1280,720">
+            <eLabel position="0,0" size="400,384" backgroundColor="#999999" zPosition="0" />
+            <eLabel position="5,346" size="390,33" zPosition="1" />
+            <widget source="subtitle_release" render="Label" position="5,5" size="390,72" valign="center" halign="center" font="Regular;18" foregroundColor="#66BFFF" zPosition="1" />
+            <widget source="context_menu" render="Listbox" position="5,82" size="390,264" scrollbarMode="showNever" zPosition="1">
             <convert type="TemplatedMultiContent">
                 {"templates":
                     {"default": (22, [
@@ -3964,8 +3942,7 @@ class SubsSearchContextMenu(Screen):
                 }
             </convert>
         </widget>
-        </screen>
-    """
+        """ + Footer.skin(400, 350, (), ("MENU", "OK", "EXIT"), line=False) + "</screen>"
 
     def __init__(self, session):
         Screen.__init__(self, session)
@@ -4022,10 +3999,10 @@ class SubsSearch(Screen):
             <convert type="TemplatedMultiContent">
                 {"templates":
                     {"default": (26, [
-                        MultiContentEntryPixmapAlphaBlend(pos = (0, 1),   size = (24, 24), png=0, flags=BT_SCALE), # key,
-                        MultiContentEntryText(pos = (30, 0),   size = (100, 25),  font = 0, flags = RT_HALIGN_LEFT,  text = 1), # language,
-                        MultiContentEntryText(pos = (140, 0),  size = (335, 25),  font = 0, flags = RT_HALIGN_LEFT,  text = 2), # filename,
-                        MultiContentEntryText(pos = (500, 0), size = (135, 25), font = 0, flags = RT_HALIGN_LEFT,  text = 3), # size,
+                        MultiContentEntryPixmapAlphaBlend(pos = (4, 3),   size = (28, 21), png=0, flags=BT_SCALE), # key,
+                        MultiContentEntryText(pos = (40, 0),   size = (98, 26),  font = 0, flags = RT_HALIGN_LEFT | RT_VALIGN_CENTER,  text = 1), # language,
+                        MultiContentEntryText(pos = (140, 0),  size = (350, 26),  font = 0, flags = RT_HALIGN_LEFT | RT_VALIGN_CENTER,  text = 2), # filename,
+                        MultiContentEntryText(pos = (500, 0), size = (135, 26), font = 0, flags = RT_HALIGN_LEFT | RT_VALIGN_CENTER,  text = 3), # size,
                         MultiContentEntryPixmapAlphaBlend(pos = (645, 1),   size = (24, 24), png=4, flags=BT_SCALE), # syncPng,
                     ], True, "showOnDemand"),
                     },
@@ -4034,23 +4011,8 @@ class SubsSearch(Screen):
                 }
             </convert>
         </widget>
-        <eLabel position="5,475" size="690,1" backgroundColor="#999999" />
-        <widget source="key_menu_img" render="Pixmap" pixmap="skin_default/buttons/key_menu.png" position="3,485" size="35,25" transparent="1" alphatest="on" scale="1" >
-            <convert type="ConditionalShowHide" />
-        </widget>
-        <widget source="key_info_img" render="Pixmap" pixmap="skin_default/buttons/key_info.png" position="663,485" size="35,25" transparent="1" alphatest="on" scale="1" >
-            <convert type="ConditionalShowHide" />
-        </widget>
-        <ePixmap  pixmap="skin_default/buttons/key_red.png" position="40,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_red" render="Label" position="80, 485" size="120,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-        <ePixmap pixmap="skin_default/buttons/key_green.png" position="205,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_green" render="Label" position="245, 485" size="110,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-        <ePixmap pixmap="skin_default/buttons/key_yellow.png" position="365,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_yellow" render="Label" position="405, 485" size="110,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-        <ePixmap pixmap="skin_default/buttons/key_blue.png" position="525,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget source="key_blue" render="Label" position="565, 485" size="100,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
         <widget name="poster" position="584,10" size="106,159" zPosition="2" scale="1" />
-    </screen> """
+    """ + Footer.skin(700, 484, ("red", "green", "yellow", "blue"), (("MENU", "key_menu_img"), ("INFO", "key_info_img"), ("OK", "key_ok_img"), "EXIT")) + "</screen>"
 
     def __init__(self, session, seeker, searchSettings, filepath=None, searchTitles=None, resetSearchParams=True, standAlone=False):
         Screen.__init__(self, session)
@@ -4091,6 +4053,7 @@ class SubsSearch(Screen):
         self["subtitles"] = List([])
         self["key_info_img"] = Boolean()
         self["key_menu_img"] = Boolean()
+        self["key_ok_img"] = Boolean()
         self["key_red"] = StaticText(_("Update"))
         self["key_green"] = StaticText(_("Search"))
         self["key_yellow"] = StaticText(_("History"))
@@ -4209,7 +4172,7 @@ class SubsSearch(Screen):
                     break
 
     def updateTitle(self):
-        self.title = "%s (SubsSupport %s)" % (_("Subtitles search"), __version__)
+        self.title = _("Subtitles search")
 
     def updateSearchInfoList(self):
         searchInfoList = []
@@ -4259,15 +4222,15 @@ class SubsSearch(Screen):
             self["key_yellow"].text = ""
             self["key_blue"].text = ""
             self["key_menu_img"].boolean = False
+            self["key_ok_img"].boolean = self.__searching  # stops the search
             self["key_info_img"].boolean = False
         else:
             self["key_red"].text = (_("Update"))
             self["key_green"].text = (_("Search"))
             self["key_yellow"].text = (_("History"))
             self["key_blue"].text = (_("Settings"))
-            if self["subtitles"].count() > 0:
-                self["key_menu_img"].boolean = True
-                self["key_info_img"].boolean = True
+            self["key_menu_img"].boolean = self["key_ok_img"].boolean = self["subtitles"].count() > 0
+            self["key_info_img"].boolean = True
 
     def updateActionMaps(self):
         if self.__searching:
@@ -4813,16 +4776,7 @@ class SubsSearchSettings(Screen, ConfigListScreen):
                 }
             </convert>
         </widget>
-        <eLabel position="5,475" size="640,1" backgroundColor="#999999" />
-        <ePixmap pixmap="skin_default/buttons/key_red.png" position="10,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget name="key_red" position="50,485" size="95,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
-        <ePixmap pixmap="skin_default/buttons/key_green.png" position="150,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget name="key_green" position="190,485" size="105,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
-        <ePixmap pixmap="skin_default/buttons/key_yellow.png" position="300,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget name="key_yellow" position="340,485" size="85,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
-        <ePixmap pixmap="skin_default/buttons/key_blue.png" position="430,485" size="35,25" transparent="1" alphatest="on" scale="1" />
-        <widget name="key_blue" position="470,485" size="175,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
-    </screen> """
+        """ + Footer.skin(650, 484, ("red", "green", "yellow", "blue"), ("OK", "EXIT"), labels=True) + "</screen>"
 
     FOCUS_CONFIG, FOCUS_PROVIDERS = range(2)
 
@@ -4868,7 +4822,8 @@ class SubsSearchSettings(Screen, ConfigListScreen):
         providerListGUI = []
         for provider in self.providers:
             providerName = provider.provider_name
-            providerLangs = ','.join(provider.supported_langs)
+            languages = provider.supported_langs
+            providerLangs = _("All") if len(languages) == len(allLang()) else ','.join(languages)
             if provider.error is not None:
                 providerState = _("error")
                 providerStateColor = 0xff0000
@@ -5043,7 +4998,7 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
         ratio = getSkinScale()
         xOffset = 10
         desktopSize = getDesktopSize()
-        windowSize = (desktopSize[0] / 2, desktopSize[1] * 2 / 5)
+        windowSize = (desktopSize[0] / 2, 328 * ratio)
         xFullSize = (windowSize[0] - (2 * xOffset * ratio))
         sourceTitleInfoFont = 22 * ratio
         sourceTitleInfoSize = (xFullSize, sourceTitleInfoFont + 10)
@@ -5052,20 +5007,16 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
         separatorSize = (xFullSize, 2 * ratio)
         configFont = 21 * ratio
         configItemHeight = configFont + 10
-        blueKeyFont = 20 * ratio
-        blueKeySize = (xFullSize, blueKeyFont + 10)
-        blueKeyBarSize = (xFullSize if titleList and len(titleList) > 1 else 0, 3 * ratio)  # no bar without blue key
+        footerY = 296  # 1280x720 layout
 
-        windowPos = (desktopSize[0] / 2 - windowSize[0] / 2, desktopSize[1] / 5 * 3 - windowSize[1] / 2)
+        windowPos = (desktopSize[0] / 2 - windowSize[0] / 2, 576 * ratio - windowSize[1])
 
         sourceTitleInfoPos = (xOffset * ratio, 10 * ratio)
         sourceTitlePos = (xOffset * ratio, sourceTitleInfoPos[1] + sourceTitleInfoSize[1] + 10 * ratio)
         separatorPos = (xOffset * ratio, sourceTitlePos[1] + sourceTitleSize[1] + 10 * ratio)
         configPos = (xOffset * ratio, separatorPos[1] + separatorSize[1] + 10 * ratio)
-        blueKeyPos = (xOffset * ratio, windowSize[1] - blueKeySize[1] - (5 * ratio))
-        blueKeyBarPos = (xOffset * ratio, windowSize[1] - blueKeyBarSize[1])
-        configSize = (xFullSize, max(configItemHeight, blueKeyPos[1] - configPos[1] - (5 * ratio)))
-        helpWindowPos = (desktopSize[0] / 2 - 242 * ratio, windowPos[1] + windowSize[1] + 10 * ratio)  # number key help, below the window
+        configSize = (xFullSize, max(configItemHeight, (footerY - 12) * ratio - configPos[1]))
+        helpWindowPos = (desktopSize[0] / 2 - 242 * ratio, windowPos[1] + windowSize[1] + 36 * ratio)  # number key help, below the window with the title bar of the skin
 
         self.skin = """
             <screen position="%d,%d" size="%d,%d" >
@@ -5073,18 +5024,16 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
                 <widget source="sourceTitle" render="Label" position="%d,%d" size="%d,%d" halign="center" valign="center" font="Regular;%d" />
                 <eLabel position="%d,%d" size="%d,%d" backgroundColor="#999999" />
                 <widget name="config" position="%d,%d" size="%d,%d" font="Regular;%d" itemHeight="%d" scrollbarMode="showOnDemand" />
-                <widget source="key_blue" render="Label" position="%d,%d" size="%d,%d" halign="right" valign="center" font="Regular;%d" foregroundColor="#66BFFF" />
-                <eLabel position="%d,%d" size="%d,%d" backgroundColor="#0066FF" />
                 <widget name="HelpWindow" position="%d,%d" size="1,1" />
+                %s
             </screen>""" % (
                     windowPos[0], windowPos[1], windowSize[0], windowSize[1],
                     sourceTitleInfoPos[0], sourceTitleInfoPos[1], sourceTitleInfoSize[0], sourceTitleInfoSize[1], sourceTitleInfoFont,
                     sourceTitlePos[0], sourceTitlePos[1], sourceTitleSize[0], sourceTitleSize[1], sourceTitleFont,
                     separatorPos[0], separatorPos[1], separatorSize[0], separatorSize[1],
                     configPos[0], configPos[1], configSize[0], configSize[1], configFont, configItemHeight,
-                    blueKeyPos[0], blueKeyPos[1], blueKeySize[0], blueKeySize[1], blueKeyFont,
-                    blueKeyBarPos[0], blueKeyBarPos[1], blueKeyBarSize[0], blueKeyBarSize[1],
-                    helpWindowPos[0], helpWindowPos[1]
+                    helpWindowPos[0], helpWindowPos[1],
+                    Footer.skin(640, footerY, ("red", "green", "blue"), ("OK", "EXIT"), scale=ratio)
                     )
         Screen.__init__(self, session)
         ConfigListScreen.__init__(self, [], session=session, on_change=self.changed)
@@ -5106,6 +5055,8 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
         else:
             self['sourceTitleInfo'] = StaticText("%s [%d/%d]" % (_("Source title"), 1, len(self.sourceTitleList)))
         self['sourceTitle'] = StaticText(self.sourceTitle)
+        self['key_red'] = StaticText(_("History") if self.searchSettings.history.value else _("Close"))
+        self['key_green'] = StaticText(_("Suggestions") if self.searchSettings.suggestions.enabled.value else "")
         self['key_blue'] = StaticText(_("Next source title") if len(self.sourceTitleList) > 1 else "")
         self["suggestionActions"] = ActionMap(["OkCancelActions", "ColorActions", "DirectionActions"],
             {
@@ -5205,6 +5156,9 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
                 self.cancelToConfigList()
 
     def switchToHistoryList(self):
+        if not self.searchSettings.history.value:
+            self.keyCancel()
+            return
         if not self['config'].enabled:
             return
 

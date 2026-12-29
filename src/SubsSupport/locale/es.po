@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SubsSupport _ enigma2-plugin by mx3L\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 14:58+0100\n"
+"POT-Creation-Date: 2026-12-29 16:58+0100\n"
 "PO-Revision-Date: 2018-12-31 16:02+0100\n"
 "Last-Translator: Petas\n"
 "Language-Team: OpenSPA <openspa.info>\n"
@@ -205,9 +205,6 @@ msgstr ""
 
 msgid "Choose Subtitles"
 msgstr "Elegir Subtítulos"
-
-msgid "Choose from downloaded subtitles"
-msgstr "Elegir de los subtítulos descargados"
 
 msgid "Choose from embedded subtitles"
 msgstr "Elegir de los subt. incrustados"
@@ -639,9 +636,6 @@ msgstr "No hay subtítulos :("
 msgid "No subtitles left"
 msgstr ""
 
-msgid "No tagline available"
-msgstr ""
-
 msgid "No."
 msgstr ""
 
@@ -936,6 +930,9 @@ msgstr ""
 msgid "Saved delay of this event applied: %+.1f s"
 msgstr ""
 
+msgid "Saves as UTF-8 SubRip, the original is kept as .bak."
+msgstr ""
+
 msgid "Search"
 msgstr "Buscar"
 
@@ -1116,6 +1113,9 @@ msgstr "Ajustes SubsSupport"
 msgid "Subtitle"
 msgstr "Subtítulo"
 
+msgid "Subtitle picker"
+msgstr ""
+
 #, python-format
 msgid "Subtitle saved: %s"
 msgstr ""
@@ -1159,6 +1159,9 @@ msgstr ""
 msgid ""
 "Subtitles loaded:\n"
 "%s"
+msgstr ""
+
+msgid "Subtitles menu"
 msgstr ""
 
 msgid "Subtitles provider timeout"
@@ -1210,6 +1213,9 @@ msgstr "Lista de cambios"
 msgid "Sync delay"
 msgstr "Retardo de sicronización"
 
+msgid "Sync to event"
+msgstr ""
+
 msgid "TMDB Scraper"
 msgstr ""
 
@@ -1229,10 +1235,6 @@ msgid "Test login"
 msgstr ""
 
 msgid "Thai"
-msgstr ""
-
-#, python-format
-msgid "The file is saved as UTF-8 SubRip (%s), the original is kept as .bak."
 msgstr ""
 
 msgid ""
