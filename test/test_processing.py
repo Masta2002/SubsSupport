@@ -1,4 +1,3 @@
-from __future__ import print_function
 import os
 import sys
 import types
@@ -80,7 +79,7 @@ class LoaderTestCase(unittest.TestCase):
         # every encoding is tried once, then the error comes (looped forever before)
         import tempfile
         fd, path = tempfile.mkstemp(suffix='.txt')
-        text = u'Das Milliarden Dollar Gehirn (1967)\nGenres: Krimi, Drama\nVeröffentlicht: 1968-10-31\nGarçon\n'.encode('utf-8')
+        text = u'Das Milliarden Dollar Gehirn (1967)\nGenres: Krimi, Drama\nVeröffentlicht: 1968-10-31\nGarçon\n'.encode()
         if len(text) % 2:
             text += b'\n'  # utf-16 decodes it too
         with os.fdopen(fd, 'wb') as f:

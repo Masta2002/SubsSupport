@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Wyzie Subs API (https://docs.wyzie.io/subs/usage/direct), a free key from https://store.wyzie.io/redeem is required
 import re
 

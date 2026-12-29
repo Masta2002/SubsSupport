@@ -124,30 +124,10 @@ def getDefaultFont(fontType):
 
 
 def getEmbeddedFontSizeCfg(defaultFontSizeCfg):
-	CONFIG_SUBTITLES_OPENPLI = "subtitles"
-	CONFIG_FONTSIZE_OPENPLI = "subtitle_fontsize"
-	CONFIG_SUBTITLES_VTI = "subtitle"
-	CONFIG_FONTSIZE_VTI = "subtitlefontsize"
-
 	try:
-		subtitles_pli_cfg = getattr(config, CONFIG_SUBTITLES_OPENPLI)
-	except KeyError:
-		subtitles_pli_cfg = None
-	if subtitles_pli_cfg is not None:
-		try:
-			return getattr(subtitles_pli_cfg, CONFIG_FONTSIZE_OPENPLI)
-		except KeyError:
-			pass
-	try:
-		subtitles_vti_cfg = getattr(config, CONFIG_SUBTITLES_VTI)
-	except KeyError:
-		subtitles_vti_cfg = None
-	if subtitles_vti_cfg is not None:
-		try:
-			return getattr(subtitles_vti_cfg, CONFIG_FONTSIZE_VTI)
-		except KeyError:
-			pass
-	return defaultFontSizeCfg
+		return config.subtitles.subtitle_fontsize  # the one of enigma2
+	except (AttributeError, KeyError):
+		return defaultFontSizeCfg
 
 
 class ConfigFinalText(ConfigText):
@@ -468,7 +448,7 @@ colorChoiceList.append(("ff66cc", _("pink")))
 COLORFILE = join(dirname(__file__), 'colors.txt')
 print('[SubsSupport] looking for custom colors in', COLORFILE)
 try:
-	with open(COLORFILE, 'r') as f:
+	with open(COLORFILE) as f:
 		for line in f:
 			color = search(r'^(\w+)\s+([0-9A-Fa-f]{6})$', line)
 			if color is not None and color.group(2).lower() not in [c[0].lower() for c in colorChoiceList]:
@@ -476,7 +456,7 @@ try:
 				hex_color = color.group(2)
 				print('[SubsSupport] adding custom color', alias)
 				colorChoiceList.append((hex_color, alias))
-except IOError as e:
+except OSError as e:
 	print('[SubsSupport] error while loading custom colors', str(e))
 
 alphaChoiceList = [("00", _("opaque"))]

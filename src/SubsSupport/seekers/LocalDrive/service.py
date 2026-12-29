@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Finds subtitles in the configured search path and next to the played video file
 import os
 import re

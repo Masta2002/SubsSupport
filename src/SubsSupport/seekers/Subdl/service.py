@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # SubDL API (https://subdl.com/api-doc), a free API key is required
 import re
 from urllib.parse import quote_plus

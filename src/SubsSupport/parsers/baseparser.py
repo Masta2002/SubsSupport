@@ -31,7 +31,7 @@ HEX_COLORS = {
             "olive": "#808000"}
 
 
-class BaseParser(object):
+class BaseParser:
     parsing = ()
 
     @classmethod

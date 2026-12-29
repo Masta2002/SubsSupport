@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # SubSource API (https://subsource.net/api-docs), an API key from the user profile page is required
 import requests
 

@@ -11,7 +11,7 @@ import traceback
 stdout = None
 
 
-class Messages(object):
+class Messages:
     MESSAGE_CAPTCHA_CALLBACK = 1
     MESSAGE_UPDATE_CALLBACK = 2
     MESSAGE_DELAY_CALLBACK = 3

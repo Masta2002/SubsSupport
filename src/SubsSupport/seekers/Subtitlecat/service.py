@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """subtitlecat.com: every subtitle has an original language plus machine translations
 that were already generated on the site (new translations need JavaScript, so only
 existing ones are offered)."""

@@ -15,12 +15,6 @@ def load(subpath):
         return f.read()
 
 
-def toUnicode(text):
-    if isinstance(text, bytes):
-        text = text.decode("UTF-8", errors='ignore')
-    return text
-
-
 def _codecName(enc):
     try:
         name = codecs.lookup(enc).name
@@ -146,7 +140,7 @@ def decode(text, encodings, current_encoding=None, decode_from_start=False, dete
                 continue
 
 
-class SubsSyncStore(object):
+class SubsSyncStore:
     """Delay/fps/encoding per video, {video: {'subs':, 'delay':, 'fps':, 'enc':, 'time':}}, newest entries kept"""
 
     def __init__(self, path, limit=200):
@@ -158,7 +152,7 @@ class SubsSyncStore(object):
     def _load(self):
         if self.data is None:
             try:
-                with open(self.path, 'r') as f:
+                with open(self.path) as f:
                     self.data = json.load(f)
                 if not isinstance(self.data, dict):
                     raise ValueError("not a dict")
@@ -233,7 +227,7 @@ class SubsSyncStore(object):
 EVENT_SUFFIX_RE = re.compile(r'\s*\([^()]*\)\s*$')
 
 
-class ChannelDelayStore(object):
+class ChannelDelayStore:
     """Subtitle delay of the DVB player per channel and per event of the channel
 
     {channel: {'delay': ms, 'fps': subtitles fps or None, 'time':, 'events': {eventKey(event name): {'delay':, 'fps':, 'time':}}}}
@@ -248,7 +242,7 @@ class ChannelDelayStore(object):
 
     def _load(self):
         try:
-            with open(self.path, 'r') as f:
+            with open(self.path) as f:
                 data = json.load(f)
             if isinstance(data, dict):
                 return data
@@ -339,7 +333,7 @@ def which(program):
     return None
 
 
-class SimpleLogger(object):
+class SimpleLogger:
 
     LOG_FORMAT = "[{0}]{1}"
     LOG_NONE, LOG_ERROR, LOG_INFO, LOG_DEBUG = list(range(4))

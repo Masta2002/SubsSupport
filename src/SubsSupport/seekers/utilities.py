@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import functools
 import os
 import re
@@ -589,7 +588,7 @@ def detectSearchParams(title):
     return title, year, tvshow, season, episode
 
 
-class SimpleLogger(object):
+class SimpleLogger:
 
     LOG_FORMAT = "[{0}]{1}"
     LOG_NONE, LOG_ERROR, LOG_INFO, LOG_DEBUG = list(range(4))

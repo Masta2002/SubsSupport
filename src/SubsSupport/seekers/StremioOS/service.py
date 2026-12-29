@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # OpenSubtitles v3 addon of Stremio (https://opensubtitles-v3.strem.io/manifest.json), no key needed,
 # needs the IMDb id, files are served as UTF-8 srt
 import os

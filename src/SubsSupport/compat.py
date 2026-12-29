@@ -1,36 +1,18 @@
-'''
-Created on Feb 19, 2015
-
-@author: marko
-
-'''
-
 # taken from IPTVPlayer
 
 
 class eConnectCallbackObj:
-    def __init__(self, obj=None, connectHandler=None):
-        self.connectHandler = connectHandler
-        self.obj = obj
+	"""Removes the callback from the signal when it is deleted."""
 
-    def __del__(self):
-        if 'connect' not in dir(self.obj):
-            if 'get' in dir(self.obj):
-                self.obj.get().remove(self.connectHandler)
-            else:
-                self.obj.remove(self.connectHandler)
-        else:
-            del self.connectHandler
-        self.connectHandler = None
-        self.obj = None
+	def __init__(self, obj, connectHandler):
+		self.connectHandler = connectHandler
+		self.obj = obj
+
+	def __del__(self):
+		self.obj.remove(self.connectHandler)
 
 
 def eConnectCallback(obj, callbackFun):
-    if 'connect' in dir(obj):
-        return eConnectCallbackObj(obj, obj.connect(callbackFun))
-    else:
-        if 'get' in dir(obj):
-            obj.get().append(callbackFun)
-        else:
-            obj.append(callbackFun)
-        return eConnectCallbackObj(obj, callbackFun)
+	callbacks = obj.get() if hasattr(obj, "get") else obj
+	callbacks.append(callbackFun)
+	return eConnectCallbackObj(callbacks, callbackFun)

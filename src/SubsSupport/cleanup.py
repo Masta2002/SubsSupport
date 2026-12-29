@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Clean up a subtitle file.
 
 Removes hearing impaired notes, speaker names, formatting tags and

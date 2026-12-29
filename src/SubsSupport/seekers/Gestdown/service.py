@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Gestdown (https://www.gestdown.info), a free API in front of Addic7ed, TV episodes only, no key needed
 import re
 from urllib.parse import quote

@@ -77,7 +77,7 @@ class SubtitlesDownloadError(BaseSubtitlesError):
     """Raised when subtitles download error occurs"""
 
 
-class SettingsProvider(object):
+class SettingsProvider:
     def __init__(self, default_settings, settings=None, *args, **kwargs):
         self.settings = default_settings
         if settings:
@@ -98,7 +98,7 @@ class SettingsProvider(object):
         self.settings[key]['value'] = value
 
 
-class BaseSeeker(object):
+class BaseSeeker:
 
     @classmethod
     def loadModule(cls):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """subf2m.co (Subscene mirror). The site search (/subtitles/searchbytitle) answers with
 HTTP 500, so title pages are opened by their Subscene slug: /subtitles/the-matrix,
 /subtitles/breaking-bad-first-season."""

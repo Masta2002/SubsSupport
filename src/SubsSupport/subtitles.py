@@ -68,7 +68,7 @@ from .seek import SubsSeeker, SubtitlesErrors, rankRelease
 from .seekers.utilities import detectSearchParams, languageTranslate
 from skin import parseColor, parsePosition, parseFont
 from .settings import ALL_LANGUAGES_ENCODINGS, colorChoiceList, E2SettingsProvider, ENCODINGS, fontChoiceList, fontSizeChoiceList, getDefaultFont, getEmbeddedFontSizeCfg, initSubsSettings, positionChoiceList, shadowOffsetChoiceList, shadowSizeChoiceList
-from .utils import SimpleLogger, SubsSyncStore, load, toUnicode
+from .utils import SimpleLogger, SubsSyncStore, load
 from . import cleanup
 from .Tmdb_scraper import search_movies, movie_details
 
@@ -381,7 +381,7 @@ class SubsStatusScreen(Screen, HelpableScreen):
         self.updateSubsFps()
 
 
-class SubsSupportStatus(object):
+class SubsSupportStatus:
     def __init__(self, delayStepInMs=200, showDelayInMs=False, statusScreen=None):
         assert isinstance(self, SubsSupport), "not derived from SubsSupport!"
         self.__delayStepInMs = delayStepInMs
@@ -426,7 +426,7 @@ class SubsSupportStatus(object):
                 Notifications.AddNotification(MessageBox, _("No external subtitles are loaded"), type=MessageBox.TYPE_INFO, timeout=2)
 
 
-class SubsSupportEmbedded(object):
+class SubsSupportEmbedded:
 
     def __init__(self, embeddedSupport, preferEmbedded):
         self.embeddedSupport = embeddedSupport
@@ -1162,17 +1162,17 @@ class SubsSupport(SubsSupportEmbedded):
     def doSeekRelative(self, pts):
         if self.__loaded:
             # self.__subsEngine.preSeek(pts)
-            super(SubsSupport, self).doSeekRelative(pts)
+            super().doSeekRelative(pts)
             self.playAfterSeek()
         else:
-            super(SubsSupport, self).doSeekRelative(pts)
+            super().doSeekRelative(pts)
 
     def doSeek(self, pts):
         if self.__loaded:
-            super(SubsSupport, self).doSeek(pts)
+            super().doSeek(pts)
             self.playAfterSeek()
         else:
-            super(SubsSupport, self).doSeek(pts)
+            super().doSeek(pts)
 
 ############################################################
 
@@ -1256,7 +1256,7 @@ class SubtitlesWidget(GUIComponent):
         ds = self.desktopSize
         bs = self.boundSize = (self.desktopSize[0], self.calcWidgetHeight())
         self.instance2.resize(eSize(int(ds[0]), int(bs[1])))
-        self.instance2.move(ePoint(int(0), int(self.calcWidgetYPosition())))
+        self.instance2.move(ePoint(0, int(self.calcWidgetYPosition())))
         self.instance2.setHAlign(self.instance2.alignCenter)
         self.instance2.setVAlign(self.instance2.alignCenter)
         self.instance2.setFont(self.font[0])
@@ -1538,7 +1538,7 @@ class SubsScreen(Screen):
             self.translator.stop()
 
 
-class SubsEngine(object):
+class SubsEngine:
     def __init__(self, session, engineSettings, renderer):
         self.session = session
         self.engineSettings = engineSettings
@@ -2378,7 +2378,7 @@ class SubsSetupEmbedded(BaseMenuScreen):
         self.embeddedSettings = embeddedSettings
 
     def buildMenu(self):
-        self["config"].setList(self.getConfigList((self.embeddedSettings)))
+        self["config"].setList(self.getConfigList(self.embeddedSettings))
 
     def keySave(self):
         reloadEmbeddedScreen = (self.embeddedSettings.position.isChanged() or
@@ -2684,7 +2684,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
         # keeps running after the screen is closed, so the callbacks use no widgets
         if details_exist:
             try:
-                with open(filepath, 'r', encoding='utf-8') as f:
+                with open(filepath, encoding='utf-8') as f:
                     d = succeed(json.load(f))
             except Exception as e:
                 print("[TMDB] cannot read %s: %s" % (filepath, e))
@@ -2722,7 +2722,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                 if os.path.exists(filepath):
                     # Load from existing JSON file
                     try:
-                        with open(filepath, 'r', encoding='utf-8') as f:
+                        with open(filepath, encoding='utf-8') as f:
                             details = json.load(f)
                         # Repair JSON files previously saved by the old Details path.
                         details = self.mergeMovieDetails(selected_movie, details, filepath)
@@ -2762,7 +2762,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                 if os.path.exists(filepath):
                     # Load from existing JSON file
                     try:
-                        with open(filepath, 'r', encoding='utf-8') as f:
+                        with open(filepath, encoding='utf-8') as f:
                             details = json.load(f)
                         # Normalize and repair partial JSON before using it.
                         details = self.mergeMovieDetails(selected_movie, details, filepath)
@@ -3107,7 +3107,7 @@ class SubsChooser(Screen):
             return
         fpath = os.path.join(self.subsSettings.search.downloadHistory.path.value, 'hsubtitles.json')
         try:
-            subtitles = json.load(open(fpath, "r"))
+            subtitles = json.load(open(fpath))
         except Exception as e:
             print('[SubsFileChooser] downloadedSubsSelection - %s' % str(e))
             subtitles = []
@@ -3412,7 +3412,7 @@ class SubsEmbeddedSelection(Screen):
         self.close(cur[0][:4])
 
 
-class SubsSearchProcess(object):
+class SubsSearchProcess:
     processes = []
     process_path = os.path.join(os.path.dirname(__file__), 'searchsubs.py')
     if not os.path.isfile(process_path):  # the packages of the feed only contain the compiled files
@@ -3547,10 +3547,10 @@ def matchText(subtitle):
 
 def historyEntry(subtitle, subFile):
     return {
-        "name": toUnicode(os.path.basename(subFile)),
-        "country": toUnicode(subtitle['country']),
-        "provider": toUnicode(subtitle['provider']),
-        "fpath": toUnicode(subFile),
+        "name": os.path.basename(subFile),
+        "country": subtitle['country'],
+        "provider": subtitle['provider'],
+        "fpath": subFile,
     }
 
 
@@ -3566,7 +3566,7 @@ def addDownloadHistory(historySettings, dsubtitle):
             pass
     fpath = os.path.join(downloadHistoryDir, 'hsubtitles.json')
     try:
-        with open(fpath, "r") as f:
+        with open(fpath) as f:
             subtitles = json.load(f)
     except Exception as e:
         print('[SubsSearch] cannot load download history:', e)
@@ -3622,7 +3622,7 @@ def autoSearchPath(session):
     return None
 
 
-class SubsAutoSearch(object):
+class SubsAutoSearch:
     """Searches subtitles for the played video in the background, downloads the best match
     and hands it to loadCB(path), searches/downloads run in searchsubs.py like in SubsSearch"""
 
@@ -3846,7 +3846,7 @@ class SubsAutoSearch(object):
         self.stop()
 
 
-class Suggestions(object):
+class Suggestions:
     def __init__(self):
         self._cancelled = False
 
@@ -4095,7 +4095,7 @@ class HistoryListScreen(BaseSuggestionsListScreen):
         BaseSuggestionsListScreen.__init__(self, session, title, configTextWithSuggestions, positionX, 'red')
 
 
-class Message(object):
+class Message:
     def __init__(self, infowidget, errorwidget):
         self.infowidget = infowidget
         self.errorwidget = errorwidget
@@ -4129,7 +4129,7 @@ class Message(object):
         del self.timer
 
 
-class SearchParamsHelper(object):
+class SearchParamsHelper:
     def __init__(self, seeker, searchSettings):
         self.seeker = seeker
         self.searchSettings = searchSettings
@@ -5314,7 +5314,7 @@ class SubsSearch(Screen):
 
         fpath = os.path.join(self.searchSettings.downloadHistory.path.value, 'hsubtitles.json')
         try:
-            subtitles = json.load(open(fpath, "r"))
+            subtitles = json.load(open(fpath))
         except Exception as e:
             print('[SubsSearch] cannot load download history:', e)
             subtitles = []
@@ -5838,7 +5838,7 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
         if history[0] == '':
             del history[0]
         if self.searchSettings.title.value in history:
-            history.remove((self.searchSettings.title.value))
+            history.remove(self.searchSettings.title.value)
         history.insert(0, (self.searchSettings.title.value))
         if len(history) == 30:
             history.pop()

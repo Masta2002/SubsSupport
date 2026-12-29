@@ -253,7 +253,7 @@ class MyLanguageSelection(Screen):
         self.close()
 
 
-class Captcha(object):
+class Captcha:
     def __init__(self, session, captchaCB, imagePath, destPath='/tmp/captcha.png'):
         self.session = session
         self.captchaCB = captchaCB

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # JustSubtitles (justsubtitles.com): TMDb movie search + server action of the movie page; the files are
 # subdl.com archives which the site, like we do, fetches straight from dl.subdl.com
 import json

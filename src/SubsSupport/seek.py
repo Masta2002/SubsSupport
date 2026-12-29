@@ -162,7 +162,7 @@ def rankRelease(release, reference):
     return int(max(0, min(100, round(score))))
 
 
-class SubsSeeker(object):
+class SubsSeeker:
     SUBTILES_EXTENSIONS = ['.srt', '.sub', '.ass', '.ssa', '.vtt']
 
     def __init__(self, download_path, tmp_path, captcha_cb, delay_cb, message_cb, settings=None, settings_provider_cls=None, settings_provider_args=None, debug=False, providers=None):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # OpenSubtitles.org legacy XML-RPC API (https://trac.opensubtitles.org/projects/opensubtitles/wiki/XMLRPC),
 # login is optional (anonymous works). The API hands out real files to VIP members only, everybody else
 # gets a "Become VIP member" stub, so those downloads come from the website (zip, limited per day/IP).

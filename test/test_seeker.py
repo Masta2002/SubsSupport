@@ -1,6 +1,5 @@
 import os
 import sys
-import socket
 import time
 import unittest
 import shutil
@@ -51,7 +50,7 @@ class TimeoutSeeker(BaseSeeker):
     supported_langs = []
 
     def _search(self, title, filepath, langs, season, episode, tvshow, year):
-        raise socket.timeout()
+        raise TimeoutError()
 
 
 class URLErrorSeeker(BaseSeeker):

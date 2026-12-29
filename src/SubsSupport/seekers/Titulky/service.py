@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Titulky.com seeker (Czech/Slovak).
 
 Search is public. Download works anonymously until the daily per-IP limit is

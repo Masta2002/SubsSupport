@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """sub-scene.com (Subscene archive). /search is behind a Cloudflare challenge, so titles are
 looked up with the /suggest JSON API that the site's search box uses."""
 import re

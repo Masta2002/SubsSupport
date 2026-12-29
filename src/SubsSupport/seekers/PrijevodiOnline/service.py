@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Prijevodi-Online.org seeker (JSON API of the 2026 site).
 
 Searching is public. Downloads need an API key of the site's "API pristup" subscription (the web login has

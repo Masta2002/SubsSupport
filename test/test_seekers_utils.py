@@ -218,8 +218,7 @@ class TestImdbLookup(unittest.TestCase):
 class TestTimeout(unittest.TestCase):
 
     def test_is_timeout(self):
-        import socket
-        self.assertTrue(isTimeout(socket.timeout()))
+        self.assertTrue(isTimeout(TimeoutError()))
         self.assertFalse(isTimeout(ValueError('x')))
         try:
             import requests

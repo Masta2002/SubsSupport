@@ -39,7 +39,7 @@ class LoadError(Exception):
     pass
 
 
-class SubsLoader(object):
+class SubsLoader:
     def __init__(self, parsers_cls, encodings=None):
         self._parsers = [parser_cls() for parser_cls in parsers_cls]
         self._encodings = ['utf-8']

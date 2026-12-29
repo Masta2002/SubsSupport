@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Titlovi.com seeker using the official Kodi API (account required).
 
 Search: https://kodi.titlovi.com/api/subtitles/search (token from /gettoken)

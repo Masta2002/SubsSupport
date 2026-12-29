@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 # Comprehensive list of user agents for web scraping
 USER_AGENTS = [

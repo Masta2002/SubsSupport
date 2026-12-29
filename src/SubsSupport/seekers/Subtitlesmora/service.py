@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Arabic subtitles from the archive.org item "mora25r" (one .srt per movie, a few episodes).
 
 The file list is read from the archive.org metadata API and cached for 24 hours;

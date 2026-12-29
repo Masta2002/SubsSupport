@@ -21,7 +21,7 @@ import seekers.utilities as u
 u.SUPRESS_LOG = False
 
 
-class TestXBMCSubtitleProvider(object):
+class TestXBMCSubtitleProvider:
 
     @classmethod
     def setUpClass(cls):
@@ -155,7 +155,7 @@ from seekers.xbmc_subtitles import TitulkyComSeeker
 class TestTitulkycom(TestXBMCSubtitleProviderWithCredentials, unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        super(TestTitulkycom, cls).setUpClass()
+        super().setUpClass()
         cls.login, cls.password = cls.get_credentials('titulkycom.cfg')
 
     def setUp(self):

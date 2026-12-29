@@ -39,7 +39,7 @@ FPS_RATIO_SETTINGS = (
 )
 
 
-class SubsSupportDVB(object):
+class SubsSupportDVB:
     def __init__(self, session):
         self.session = session
         self.subsSettings = initSubsSettings()
@@ -927,7 +927,7 @@ class SubsControllerDVB(Screen, HelpableScreen):
         del self.subtitlesTimer
 
 
-class SubsEngineDVB(object):
+class SubsEngineDVB:
     def __init__(self, session, engineSettings, renderer):
         self.session = session
         self.renderer = renderer

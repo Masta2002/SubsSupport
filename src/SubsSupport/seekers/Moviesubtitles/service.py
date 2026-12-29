@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """moviesubtitles.org: movies only, 13 languages, downloads are zip files."""
 import html
 import re

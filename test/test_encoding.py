@@ -96,7 +96,7 @@ class TestDecode(unittest.TestCase):
 
     def test_chardet_fallback(self):
         # charset_normalizer finds nothing -> chardet
-        class Matches(object):
+        class Matches:
             def best(self):
                 return None
         normalizer = types.ModuleType('charset_normalizer')
