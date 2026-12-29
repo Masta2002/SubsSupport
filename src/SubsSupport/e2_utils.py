@@ -360,7 +360,6 @@ def getFps(session, validOnly=False):
 class BaseMenuScreen(Screen, ConfigListScreen):
     createSummary = ConfigListScreen.createSummary  # the front panel part of the skin "Setup"
 
-
     def __init__(self, session, title, on_change=None):
         Screen.__init__(self, session)
         ConfigListScreen.__init__(self, [], session=session, on_change=on_change)
