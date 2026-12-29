@@ -15,13 +15,13 @@ DOWNLOAD_TIMEOUT = 30
 settings_provider = None
 
 
-def _get(url, params=None, timeout=API_TIMEOUT):
+def _get(url, params=None, timeout=None):
     """requests.get() with the key, errors never show it (it is part of the url)"""
     key = settings_provider.getSetting("Wyzie_API_KEY").strip()
     if not key:
         raise BaseSubtitlesError(SubtitlesErrors.NO_CREDENTIALS_ERROR, _("Wyzie requires an API key"))
     try:
-        response = requests.get(url, params=dict(params or {}, key=key), headers={"User-Agent": get_api_user_agent()}, timeout=timeout)
+        response = requests.get(url, params=dict(params or {}, key=key), headers={"User-Agent": get_api_user_agent()}, timeout=timeout or API_TIMEOUT)
     except requests.Timeout:
         raise BaseSubtitlesError(SubtitlesErrors.TIMEOUT_ERROR, _("Wyzie: timeout")) from None
     except requests.RequestException as e:

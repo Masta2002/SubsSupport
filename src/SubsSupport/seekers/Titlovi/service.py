@@ -5,8 +5,10 @@ Download: https://titlovi.com/download/?type=<Type>&mediaid=<Id> (no login)
 """
 import time
 
+import requests
+
 from .. import _
-from ..seeker import SubtitlesErrors, SubtitlesSearchError
+from ..seeker import SubtitlesErrors, SubtitlesSearchError, isTimeout
 from ..utilities import createSession, log, saveSubtitle, wantedLanguages, yearMatch
 
 API_URL = 'https://kodi.titlovi.com/api/subtitles'
@@ -32,8 +34,22 @@ def _credentials():
     password = settings_provider.getSetting('password') or ''
     if not username or not password:
         raise SubtitlesSearchError(SubtitlesErrors.NO_CREDENTIALS_ERROR,
-                                   'Titlovi.com search needs a titlovi.com username and password (provider settings)')
+                                   _("Titlovi.com needs a username and a password (provider settings)"))
     return username, password
+
+
+def _request(method, path, params):
+    """request of the API whose errors never show the login (it is part of the url)"""
+    try:
+        return session.request(method, API_URL + path, params=dict(params, json=True), timeout=SEARCH_TIMEOUT)
+    except requests.RequestException as e:
+        code = SubtitlesErrors.TIMEOUT_ERROR if isTimeout(e) else SubtitlesErrors.UNKNOWN_ERROR
+        raise SubtitlesSearchError(code, 'Titlovi.com: %s' % type(e).__name__) from None
+
+
+def _check(r):
+    if r.status_code >= 400:  # raise_for_status() would show the url
+        raise SubtitlesSearchError(SubtitlesErrors.UNKNOWN_ERROR, 'Titlovi.com: HTTP %d' % r.status_code)
 
 
 def _login(username, password, force=False):
@@ -41,12 +57,11 @@ def _login(username, password, force=False):
     if cached and not force and cached[2] > time.time():
         return cached[0], cached[1]
     log(__name__, 'requesting new API token for %s' % username)
-    r = session.post(API_URL + '/gettoken', params={'username': username, 'password': password, 'json': True},
-                     timeout=SEARCH_TIMEOUT)
+    r = _request('POST', '/gettoken', {'username': username, 'password': password})
     if r.status_code == 401:
         _token_cache.pop(username, None)
         raise SubtitlesSearchError(SubtitlesErrors.INVALID_CREDENTIALS_ERROR, _("Titlovi.com login failed, check username/password"))
-    r.raise_for_status()
+    _check(r)
     data = r.json()
     # tokens live for days (ExpirationDate), renewing once a day is enough
     _token_cache[username] = (data['Token'], data['UserId'], time.time() + 24 * 3600)
@@ -57,11 +72,11 @@ def _search_api(params):
     username, password = _credentials()
     for force in (False, True):  # a rejected token is renewed once
         token, user_id = _login(username, password, force)
-        r = session.get(API_URL + '/search', params=dict(params, token=token, userid=user_id, json=True), timeout=SEARCH_TIMEOUT)
+        r = _request('GET', '/search', dict(params, token=token, userid=user_id))
         if r.status_code != 401:
             break
         log(__name__, 'token rejected')
-    r.raise_for_status()
+    _check(r)
     return r.json().get('SubtitleResults') or []
 
 

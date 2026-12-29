@@ -4,15 +4,28 @@ import os
 import re
 import time
 
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
 
-def load(subpath):
+def load(subpath, maxSize=-1):
     if subpath.startswith('http'):
-        with urlopen(Request(subpath), timeout=30) as response:
-            return response.read()
+        with urlopen(subpath, timeout=10) as response:  # enigma2 waits for it
+            return response.read(maxSize) if maxSize >= 0 else response.read()
     with open(subpath, 'rb') as f:  # OSError -> LoadError in process.py
-        return f.read()
+        return f.read(maxSize)
+
+
+def saveJson(path, data):
+    """replaces the file at once, so it is never half written"""
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(data, f, separators=(',', ':'))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 def _codecName(enc):
@@ -208,15 +221,7 @@ class SubsSyncStore:
                 else:
                     data[video] = entry
             self._limit(data)
-            folder = os.path.dirname(self.path)
-            if folder and not os.path.isdir(folder):
-                os.makedirs(folder)
-            tmp = self.path + '.tmp'
-            with open(tmp, 'w') as f:
-                json.dump(data, f, separators=(',', ':'))
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, self.path)
+            saveJson(self.path, data)
             self.changes = {}
             return True
         except Exception as e:
@@ -296,81 +301,8 @@ class ChannelDelayStore:
         for key in sorted(data, key=lambda k: data[k].get('time', 0))[:max(0, len(data) - self.channelLimit)]:
             del data[key]
         try:
-            folder = os.path.dirname(self.path)
-            if folder and not os.path.isdir(folder):
-                os.makedirs(folder)
-            tmp = self.path + '.tmp'
-            with open(tmp, 'w') as f:
-                json.dump(data, f, separators=(',', ':'))
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, self.path)
+            saveJson(self.path, data)
             return True
         except Exception as e:
             print('[ChannelDelayStore] cannot save %s: %s' % (self.path, e))
             return False
-
-
-class HeadRequest(Request):
-    def get_method(self):
-        return "HEAD"
-
-
-def which(program):
-    def is_exe(fpath):
-        return os.path.isfile(fpath) and os.access(fpath, os.X_OK)
-
-    fpath, fname = os.path.split(program)
-    if fpath:
-        if is_exe(program):
-            return program
-    else:
-        for path in os.environ["PATH"].split(os.pathsep):
-            path = path.strip('"')
-            exe_file = os.path.join(path, program)
-            if is_exe(exe_file):
-                return exe_file
-    return None
-
-
-class SimpleLogger:
-
-    LOG_FORMAT = "[{0}]{1}"
-    LOG_NONE, LOG_ERROR, LOG_INFO, LOG_DEBUG = list(range(4))
-
-    def __init__(self, prefix_name, log_level=LOG_INFO):
-        self.prefix_name = prefix_name
-        self.log_level = log_level
-
-    def set_log_level(self, level):
-        self.log_level = level
-
-    def error(self, text, *args):
-        if self.log_level >= self.LOG_ERROR:
-            text = self._eval_message(text, *args)
-            text = "[error] {0}".format(text)
-            out = self._format_output(text)
-            self._out_fnc(out)
-
-    def info(self, text, *args):
-        if self.log_level >= self.LOG_INFO:
-            text = self._eval_message(text, *args)
-            text = "[info] {0}".format(text)
-            out = self._format_output(text)
-            self._out_fnc(out)
-
-    def debug(self, text, *args):
-        if self.log_level == self.LOG_DEBUG:
-            text = self._eval_message(text, *args)
-            text = "[debug] {0}".format(text)
-            out = self._format_output(text)
-            self._out_fnc(out)
-
-    def _eval_message(self, text, *args):
-        return text % args if args else text
-
-    def _format_output(self, text):
-        return self.LOG_FORMAT.format(self.prefix_name, text)
-
-    def _out_fnc(self, text):
-        print(text)

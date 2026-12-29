@@ -10,7 +10,7 @@
 		</if>
 		<item level="0" text="Pause video on opening subtitles menu">config.plugins.subtitlesSupport.pauseVideoOnSubtitlesMenu</item>
 		<item level="0" text="Encoding" description="Group of encodings tried when loading a subtitles file.">config.plugins.subtitlesSupport.encodingsGroup</item>
-		<item level="0" text="Settings TMDB data Path">config.plugins.subtitlesSupport.settingsTMDBDataPath</item>
+		<item level="0" text="TMDB data path">config.plugins.subtitlesSupport.settingsTMDBDataPath</item>
 		<item level="0" text="Subtitles temp path">config.plugins.subtitlesSupport.search.tmpPath</item>
 	</setup>
 	<setup key="SubsSupportAppearance" title="SubsSupport appearance" showOpenWebif="1">
@@ -58,7 +58,7 @@
 			<item level="0" text="Suggestions provider" indent="1">config.plugins.subtitlesSupport.search.suggestions.provider</item>
 			<item level="0" text="OpenSubtitles API key for suggestions" indent="1" conditional="config.plugins.subtitlesSupport.search.suggestions.provider.value == 'opensubtitles'">config.plugins.subtitlesSupport.search.suggestions.apiKey</item>
 		</if>
-		<item level="0" text="Subtitles provider timeout">config.plugins.subtitlesSupport.search.timeout</item>
+		<item level="0" text="Subtitles provider timeout" description="How long a provider may take for an answer while searching.">config.plugins.subtitlesSupport.search.timeout</item>
 		<item level="0" text="Check search parameters before subtitles search">config.plugins.subtitlesSupport.search.openParamsDialogOnSearch</item>
 		<item level="0" text="Sort subtitles list by">config.plugins.subtitlesSupport.search.defaultSort</item>
 		<item level="0" text="Save subtitles to">config.plugins.subtitlesSupport.search.saveTo</item>

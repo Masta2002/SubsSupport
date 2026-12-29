@@ -1,8 +1,9 @@
 try:
     from .. import _
-except ImportError:  # searchsubs.py runs the seekers in its own process, without enigma2
-    def _(txt):
-        return txt
+except ImportError:  # searchsubs.py runs the seekers in its own process, without enigma2, LANGUAGE is the one of enigma2
+    from gettext import translation
+    from os.path import abspath, dirname, join
+    _ = translation("SubsSupport", join(dirname(dirname(abspath(__file__))), "locale"), fallback=True).gettext
 
 from .seeker import SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError  # noqa: E402, F401
 from .xbmc_subtitles import GestdownSeeker, IndexsubtitleSeeker, JustsubtitlesSeeker, LocalDriveSeeker, MoviesubtitlesSeeker, OpenSubtitles2Seeker, OpenSubtitlesOrgSeeker, PrijevodiOnlineSeeker, StremioOSSeeker, Sub_Scene_comSeeker, SubdlSeeker, Subf2mSeeker, SubsourceSeeker, SubtitlecatSeeker, SubtitlesmoraSeeker, TitloviSeeker, TitulkyComSeeker, WyzieSeeker, YtssubsSeeker  # noqa: E402

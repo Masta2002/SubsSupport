@@ -2,8 +2,8 @@ import functools
 import os
 import re
 import struct
+import time
 import unicodedata
-from urllib.request import Request, urlopen
 
 SUPRESS_LOG = True
 IMDB_TIMEOUT = 10
@@ -81,8 +81,6 @@ LANGUAGES = (
     (N_("Occitan"), "0", "oc", "oci", "51", 30255),
     ("BosnianLatin", "10", "bs", "bos", "100", 30204),
     ("Farsi", "52", "fa", "per", "13", 30247),
-   # ("English (US)"               , "2",        "en",            "eng",                 "100",                   30212  ),
-   # ("English (UK)"               , "2",        "en",            "eng",                 "100",                   30212  ),
     (N_("Portuguese (Brazilian)"), "48", "pt-br", "pob", "100", 30234),
     ("Portuguese (Brazil)", "48", "pb", "pob", "33", 30234),
     ("Portuguese-BR", "48", "pb", "pob", "33", 30234),
@@ -98,9 +96,6 @@ LANGUAGES = (
 
 REGEX_EXPRESSIONS = [r'[Ss]([0-9]+)[\]\[._-]*[Ee]([0-9]+)([^\\\\/]*)$',
                       r'[\._ \-]([0-9]+)x([0-9]+)([^\\/]*)',  # foo.1x09
-                      r'[\._ \-]([0-9]+)([0-9][0-9])([\._ \-][^\\/]*)',  # foo.109
-                      r'([0-9]+)([0-9][0-9])([\._ \-][^\\/]*)',
-                      r'[\\\\/\\._ -]([0-9]+)([0-9][0-9])[^\\/]*',
                       r'Season ([0-9]+) - Episode ([0-9]+)[^\\/]*',  # Season 01 - Episode 02
                       r'Season ([0-9]+) Episode ([0-9]+)[^\\/]*',  # Season 01 Episode 02
                       r'[\\\\/\\._ -][0]*([0-9]+)x[0]*([0-9]+)[^\\/]*',
@@ -110,6 +105,9 @@ REGEX_EXPRESSIONS = [r'[Ss]([0-9]+)[\]\[._-]*[Ee]([0-9]+)([^\\\\/]*)$',
                       r'[Ss]([0-9]+)[\]\[ ._-]*[Ee]([0-9]+)([^\\\\/]*)$',
                       r'[\\\\/\\._ \\[\\(-]([0-9]+)x([0-9]+)([^\\\\/]*)$'
                      ]
+
+# foo.109.hdtv: only in a file name, not in a title (Room 237, The 100), and no year, resolution or codec (h.264)
+REGEX_PLAIN_NUMBER = r'(?<![A-Za-z0-9])(?<![xXhH]\.)(?!(?:19|20)[0-9]{2}(?![0-9]))([0-9]{1,2})([0-9]{2})(?![A-Za-z0-9])'
 
 LANG_COUNTRY = {"ar": "AE",
                 "ay": "BO",
@@ -274,43 +272,22 @@ def regex_movie(title):
     movie_regexes = [r'(?P<movie>.*)[\.|\[|\(| ]{1}(?P<year>(?:(?:19|20)[0-9]{2}))(?P<teams>.*)']
     for regex in movie_regexes:
         match = re.search(regex, title, re.IGNORECASE)
-        if match:
+        if match and int(match.group('year')) <= time.localtime().tm_year + 1:  # Blade Runner 2049
             return match.group('movie'), match.group('year')
     return '', ''
 
 
-def regex_tvshow(compare, file, sub=""):
-    tvshow = 0
-
-    for regex in REGEX_EXPRESSIONS:
-        response_file = re.findall(regex, file)
-        if len(response_file) > 0:
-            log(__name__, "Regex File Se: %s, Ep: %s," % (str(response_file[0][0]), str(response_file[0][1]),))
-            tvshow = 1
-            if not compare:
-                title = re.split(regex, file)[0]
-                for char in ['[', ']', '_', '(', ')', '.', '-']:
-                    title = title.replace(char, ' ')
-                if title.endswith(" "):
-                    title = title[:-1]
-                return title, response_file[0][0], response_file[0][1]
-            else:
-                break
-
-    if (tvshow == 1):
-        for regex in REGEX_EXPRESSIONS:
-            response_sub = re.findall(regex, sub)
-            if len(response_sub) > 0:
-                try:
-                    if (int(response_sub[0][1]) == int(response_file[0][1])):
-                        return True
-                except Exception:
-                    pass
-        return False
-    if compare:
-        return True
-    else:
-        return "", "", ""
+def regex_tvshow(file):
+    """(title, season, episode) of a file name or title, empty strings when it is no episode"""
+    isFilename = ' ' not in file and ('.' in file.strip('.') or '_' in file)
+    for regex in REGEX_EXPRESSIONS + [REGEX_PLAIN_NUMBER] * isFilename:
+        match = re.search(regex, file)
+        if match:
+            title = file[:match.start()]
+            for char in '[]_().-':
+                title = title.replace(char, ' ')
+            return title.strip(), match.group(1), match.group(2)
+    return "", "", ""
 
 
 def hashFile(file_path):
@@ -523,32 +500,8 @@ def langToCountry(lang):
     return 'UNK'
 
 
-class HeadRequest(Request):
-    def get_method(self):
-        return "HEAD"
-
-
-def getFileSize(filepath):
-    try:
-        if os.path.isfile(filepath):
-            return os.path.getsize(filepath)
-    except Exception:
-        return None
-    if filepath.startswith('http://') or filepath.startswith('https://'):
-        try:
-            resp = urlopen(HeadRequest(filepath))
-            return int(resp.info().get('Content-Length'))
-        except Exception:
-            return None
-        finally:
-            if 'resp' in locals():
-                locals()['resp'].close()
-    return None
-
-# https://www.garykessler.net/library/file_sigs.html
-
-
 def getCompressedFileType(filepath):
+    # https://www.garykessler.net/library/file_sigs.html
     signature_dict = {
                          b"\x50\x4b\x03\x04": "zip",
                          b"\x52\x61\x72\x21\x1A": "rar"
@@ -568,22 +521,11 @@ def detectSearchParams(title):
     titlemovie, year = regex_movie(title)
     if titlemovie:
         title = titlemovie.strip()
-    year = year.strip()
-    # from xbmc-subtitles
-    if year == "":                                            # If we have a year, assume no tv show
-        if str(year) == "":                                          # Still no year: *could* be a tvshow
-            title_tvshow, season, episode = regex_tvshow(False, title)
-            if title_tvshow != "" and season != "" and episode != "":
-                season = str(int(season)).strip()
-                episode = str(int(episode)).strip()
-                tvshow = title_tvshow.strip()
-                title = ""
-            else:
-                season = ""                                              # Reset variables: could contain garbage from tvshow regex above
-                episode = ""
-                tvshow = ""
-        else:
-            year = ""
+    if not year:  # with a year it is no tv show
+        title_tvshow, tv_season, tv_episode = regex_tvshow(title)
+        if title_tvshow:
+            tvshow, season, episode = title_tvshow, str(int(tv_season)), str(int(tv_episode))
+            title = ""
     print('[detectSearchParams] detected -  title: %s, year: %s, tvshow: %s, season: %s, episode: %s' % (title, year, tvshow, season, episode))
     return title, year, tvshow, season, episode
 

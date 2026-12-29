@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SubsSupport\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 13:23+0100\n"
+"POT-Creation-Date: 2026-12-29 14:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -230,9 +230,6 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-msgid "Color"
-msgstr ""
-
 msgid "Contributors"
 msgstr ""
 
@@ -248,7 +245,7 @@ msgstr ""
 msgid "Croatian"
 msgstr ""
 
-msgid "Currently choosed subtitles"
+msgid "Currently chosen subtitles"
 msgstr ""
 
 msgid "Czech"
@@ -493,6 +490,9 @@ msgid "Hindi"
 msgstr ""
 
 msgid "History"
+msgstr ""
+
+msgid "How long a provider may take for an answer while searching."
 msgstr ""
 
 msgid "Hungarian"
@@ -789,7 +789,29 @@ msgstr ""
 msgid "Press RED to open subtitle picker - Press OK to hide/unhide - Press MENU to open subtitle style settings - Press INFO to open help screen"
 msgstr ""
 
+msgid "Prijevodi-Online API key OK"
+msgstr ""
+
+#, python-format
+msgid "Prijevodi-Online API key OK (%s, tokens: %s)"
+msgstr ""
+
+msgid "Prijevodi-Online API key rejected"
+msgstr ""
+
 msgid "Prijevodi-Online did not return a subtitle file"
+msgstr ""
+
+msgid "Prijevodi-Online downloads need an API key (\"API pristup\" subscription), see the provider settings"
+msgstr ""
+
+msgid "Prijevodi-Online: no API key set"
+msgstr ""
+
+msgid "Prijevodi-Online: not enough tokens for this subtitle"
+msgstr ""
+
+msgid "Prijevodi-Online: the \"API pristup\" subscription of this key is not active"
 msgstr ""
 
 msgid "Provider"
@@ -963,9 +985,6 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-msgid "Settings TMDB data Path"
-msgstr ""
-
 msgid "Shadow"
 msgstr ""
 
@@ -1100,6 +1119,10 @@ msgstr ""
 msgid "Subtitle"
 msgstr ""
 
+#, python-format
+msgid "Subtitle saved: %s"
+msgstr ""
+
 msgid "Subtitle translation mode"
 msgstr ""
 
@@ -1191,6 +1214,9 @@ msgstr ""
 msgid "TMDB Scraper"
 msgstr ""
 
+msgid "TMDB data path"
+msgstr ""
+
 msgid "TV show"
 msgstr ""
 
@@ -1227,10 +1253,16 @@ msgstr ""
 msgid "Titlovi.com login failed, check username/password"
 msgstr ""
 
+msgid "Titlovi.com needs a username and a password (provider settings)"
+msgstr ""
+
 msgid "Titulky.com daily limit reached, captcha required"
 msgstr ""
 
 msgid "Titulky.com download link not found"
+msgstr ""
+
+msgid "Titulky.com login failed, check username/password"
 msgstr ""
 
 msgid "Titulky.com refused the download, login required"
@@ -1375,6 +1407,9 @@ msgstr ""
 msgid "brown"
 msgstr ""
 
+msgid "bulk downloads are not allowed"
+msgstr ""
+
 msgid "cancel"
 msgstr ""
 
@@ -1393,7 +1428,13 @@ msgstr ""
 msgid "change subtitles fps"
 msgstr ""
 
+msgid "closed captions"
+msgstr ""
+
 msgid "cream"
+msgstr ""
+
+msgid "daily download limit reached"
 msgstr ""
 
 msgid "dark grey"
@@ -1418,7 +1459,16 @@ msgstr ""
 msgid "download error occurred, for details see %s"
 msgstr ""
 
+msgid "download limit for this film reached"
+msgstr ""
+
+msgid "download limit reached"
+msgstr ""
+
 msgid "downloading subtitles..."
+msgstr ""
+
+msgid "downloads are blocked for now"
 msgstr ""
 
 msgid "dynamic"
@@ -1585,6 +1635,10 @@ msgstr ""
 msgid "search"
 msgstr ""
 
+#, python-format
+msgid "search error occurred, for details see %s"
+msgstr ""
+
 msgid "seconds"
 msgstr ""
 
@@ -1643,6 +1697,12 @@ msgid "synced"
 msgstr ""
 
 msgid "teletext"
+msgstr ""
+
+msgid "the site asks for a captcha, download it once on the website"
+msgstr ""
+
+msgid "too many downloads, try again in a moment"
 msgstr ""
 
 msgid "top"

@@ -9,7 +9,7 @@ import re
 from .. import _
 from ..seeker import BaseSubtitlesError, SubtitlesDownloadError, SubtitlesErrors
 from ..user_agents import get_api_user_agent
-from ..utilities import createSession, log, matchTitle, saveSubtitle, wantedLanguages
+from ..utilities import N_, createSession, log, matchTitle, saveSubtitle, wantedLanguages
 
 API_URL = 'https://www.prijevodi-online.org/api/v1/'
 SEARCH_TIMEOUT = 20
@@ -23,10 +23,10 @@ SITE_LANGS = {'bs': 'bs', 'hr': 'hr', 'sr': 'sr', 'sr-cyr': 'sr', 'mk': 'mk', 'e
 # list kind -> "section" of the download ticket
 SECTIONS = {'movies': 'movie', 'series': 'series'}
 # reasons of a refused ticket
-REFUSALS = {'daily_cap': 'daily download limit reached', 'movie_cap': 'download limit for this film reached',
-            'cooldown': 'too many downloads, try again in a moment', 'temporarily_blocked': 'downloads are blocked for now',
-            'captcha_required': 'the site asks for a captcha, download it once on the website',
-            'bulk_not_allowed': 'bulk downloads are not allowed'}
+REFUSALS = {'daily_cap': N_("daily download limit reached"), 'movie_cap': N_("download limit for this film reached"),
+            'cooldown': N_("too many downloads, try again in a moment"), 'temporarily_blocked': N_("downloads are blocked for now"),
+            'captcha_required': N_("the site asks for a captcha, download it once on the website"),
+            'bulk_not_allowed': N_("bulk downloads are not allowed")}
 
 session = createSession()
 session.headers['User-Agent'] = get_api_user_agent()
@@ -55,10 +55,10 @@ def _check(r):
     if r.status_code in (401, 402, 403):
         code, message = _error(r)
         if code == 'API_KEY_INVALID':
-            raise BaseSubtitlesError(SubtitlesErrors.INVALID_CREDENTIALS_ERROR, 'Prijevodi-Online API key rejected')
+            raise BaseSubtitlesError(SubtitlesErrors.INVALID_CREDENTIALS_ERROR, _("Prijevodi-Online API key rejected"))
         if code.startswith('Subscription/'):
             raise BaseSubtitlesError(SubtitlesErrors.INVALID_CREDENTIALS_ERROR,
-                                     'Prijevodi-Online: the "API pristup" subscription of this key is not active')
+                                     _("Prijevodi-Online: the \"API pristup\" subscription of this key is not active"))
         raise BaseSubtitlesError(SubtitlesErrors.NO_CREDENTIALS_ERROR, 'Prijevodi-Online: %s %s' % (code, message))
     r.raise_for_status()
     return r
@@ -71,14 +71,14 @@ def _get(path, **params):
 
 def test_credentials():
     if not _api_key():
-        raise BaseSubtitlesError(SubtitlesErrors.NO_CREDENTIALS_ERROR, 'Prijevodi-Online: no API key set')
+        raise BaseSubtitlesError(SubtitlesErrors.NO_CREDENTIALS_ERROR, _("Prijevodi-Online: no API key set"))
     r = session.get(API_URL + 'auth/me', headers=_headers(), timeout=SEARCH_TIMEOUT)
     if r.status_code == 403 and _error(r)[0] == 'Auth/Forbidden':
         # a valid key which may not read the account
-        return 'Prijevodi-Online API key OK'
+        return _("Prijevodi-Online API key OK")
     me = _check(r).json()
     me = me.get('user', me) if isinstance(me, dict) else {}
-    return 'Prijevodi-Online API key OK (%s, tokens: %s)' % (me.get('displayName') or me.get('name') or '?', me.get('tokenSpendable', '?'))
+    return _("Prijevodi-Online API key OK (%s, tokens: %s)") % (me.get('displayName') or me.get('name') or '?', me.get('tokenSpendable', '?'))
 
 
 def _pick(items, name, year=None):
@@ -150,15 +150,15 @@ def download_subtitles(subtitles_list, pos, zip_subs, tmp_sub_dir, sub_folder, s
     params = subtitles_list[pos]
     if not _api_key():
         raise SubtitlesDownloadError(SubtitlesErrors.NO_CREDENTIALS_ERROR,
-                                     'Prijevodi-Online downloads need an API key ("API pristup" subscription), see the provider settings')
+                                     _("Prijevodi-Online downloads need an API key (\"API pristup\" subscription), see the provider settings"))
     r = session.post(API_URL + 'downloads/ticket', headers=_headers(), timeout=DOWNLOAD_TIMEOUT,
                      json={'section': SECTIONS[params['kind']], 'translationIds': [int(params['ID'])]})
     if r.status_code == 402 or _error(r)[0] == 'Tokens/InsufficientBalance':
-        raise SubtitlesDownloadError(SubtitlesErrors.UNKNOWN_ERROR, 'Prijevodi-Online: not enough tokens for this subtitle')
+        raise SubtitlesDownloadError(SubtitlesErrors.UNKNOWN_ERROR, _("Prijevodi-Online: not enough tokens for this subtitle"))
     ticket = _check(r).json()
     if ticket.get('outcome') != 'ticket':
         reason = (ticket.get('refusal') or {}).get('reason') or '?'
-        raise SubtitlesDownloadError(SubtitlesErrors.UNKNOWN_ERROR, 'Prijevodi-Online: %s' % REFUSALS.get(reason, reason))
+        raise SubtitlesDownloadError(SubtitlesErrors.UNKNOWN_ERROR, 'Prijevodi-Online: %s' % _(REFUSALS.get(reason, reason)))
     if ticket.get('tokensSpent'):
         log(__name__, 'bought with %s tokens' % ticket['tokensSpent'])
     url = '%stranslations/%s/%s/download' % (API_URL, params['kind'], params['ID'])

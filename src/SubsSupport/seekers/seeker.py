@@ -79,7 +79,7 @@ class SubtitlesDownloadError(BaseSubtitlesError):
 
 class SettingsProvider:
     def __init__(self, default_settings, settings=None, *args, **kwargs):
-        self.settings = default_settings
+        self.settings = dict(default_settings)  # the defaults stay as they are, their labels are needed for messages
         if settings:
             self.settings.update(settings)
 
@@ -93,9 +93,7 @@ class SettingsProvider:
         return self.settings[key]
 
     def setSetting(self, key, value):
-        if not isinstance(self.settings[key], dict):
-            self.settings[key] = {}
-        self.settings[key]['value'] = value
+        self.settings[key] = value
 
 
 class BaseSeeker:

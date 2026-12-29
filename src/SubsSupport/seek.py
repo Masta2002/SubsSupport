@@ -17,10 +17,10 @@
 #################################################################################
 
 import difflib
+import functools
 import os
 from re import match, search, split, sub
 import shutil
-import socket
 import threading
 import traceback
 import zipfile
@@ -28,13 +28,11 @@ import zipfile
 try:
     from .seekers import SUBTITLES_SEEKERS, SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError, _
     from .seekers.seeker import BaseSeeker
-    from .seekers.utilities import detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
-    from .utils import SimpleLogger
+    from .seekers.utilities import SimpleLogger, detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
 except (ValueError, ImportError):  # searchsubs.py runs seek.py as a top-level module in its own process
     from seekers import SUBTITLES_SEEKERS, SubtitlesDownloadError, SubtitlesErrors, SubtitlesSearchError, _
     from seekers.seeker import BaseSeeker
-    from seekers.utilities import detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
-    from utils import SimpleLogger
+    from seekers.utilities import SimpleLogger, detectSearchParams, getCompressedFileType, langToCountry, languageTranslate
 
 
 class ErrorSeeker(BaseSeeker):
@@ -73,6 +71,7 @@ RANK_EPISODE = r'^s(\d{1,2})((?:e\d{1,3})+)$|^(\d{1,2})x(\d{2,3})$'  # S05E10, S
 RANK_HARD = r'^(19|20)\d\d$|^s\d{1,2}(e\d{1,3})*$|^\d{1,2}x\d{2,3}$|^\d{3,4}[pi]$'  # year, episode, season, resolution
 
 
+@functools.lru_cache(maxsize=512)  # the played file is compared with every subtitle
 def releaseInfo(name):
     """name -> (tokens, features dict), features: group, episode, season, year and RANK_FEATURES"""
     name = name.replace('\\', '/').lower()
@@ -176,39 +175,27 @@ class SubsSeeker:
             provider_id = seeker.id
             default_settings = seeker.default_settings
             default_settings['enabled'] = {'type': 'yesno', 'default': True, 'label': _('Enabled'), 'pos': -1}
+            provider_settings = settings_provider = None
             if settings_provider_cls is not None:
-                settings = None
                 settings_provider = settings_provider_cls(provider_id, default_settings, settings_provider_args)
-                if hasattr(seeker, 'error') and seeker.error is not None:
-                    self.seekers.append(ErrorSeeker(seeker, tmp_path, download_path, settings, settings_provider, captcha_cb, delay_cb, message_cb))
-                else:
-                    self.seekers.append(seeker(tmp_path, download_path, settings, settings_provider, captcha_cb, delay_cb, message_cb))
-            elif settings is not None and provider_id in settings:
-                settings_provider = None
-                if hasattr(seeker, 'error') and seeker.error is not None:
-                    self.seekers.append(ErrorSeeker(seeker, tmp_path, download_path, settings, settings_provider, captcha_cb, delay_cb, message_cb))
-                else:
-                    self.seekers.append(seeker(tmp_path, download_path, settings[provider_id], settings_provider, captcha_cb, delay_cb, message_cb))
+            elif settings:
+                provider_settings = settings.get(provider_id)
+            args = (tmp_path, download_path, provider_settings, settings_provider, captcha_cb, delay_cb, message_cb)
+            if getattr(seeker, 'error', None) is not None:
+                self.seekers.append(ErrorSeeker(seeker, *args))
             else:
-                settings = None
-                settings_provider = None
-                if hasattr(seeker, 'error') and seeker.error is not None:
-                    self.seekers.append(ErrorSeeker(seeker, tmp_path, download_path, settings, settings_provider, captcha_cb, delay_cb, message_cb))
-                else:
-                    self.seekers.append(seeker(tmp_path, download_path, settings, settings_provider, captcha_cb, delay_cb, message_cb))
+                self.seekers.append(seeker(*args))
 
     def getSubtitlesSimple(self, updateCB=None, title=None, filepath=None, langs=None):
         title, year, tvshow, season, episode = detectSearchParams(title or filepath)
         seekers = self.getProviders(langs)
         return self.getSubtitles(seekers, updateCB, title, filepath, langs, year, tvshow, season, episode)
 
-    def getSubtitles(self, providers, updateCB=None, title=None, filepath=None, langs=None, year=None, tvshow=None, season=None, episode=None, timeout=10):
+    def getSubtitles(self, providers, updateCB=None, title=None, filepath=None, langs=None, year=None, tvshow=None, season=None, episode=None, timeout=20):
         self.log.info('getting subtitles list - title: %s, filepath: %s, year: %s, tvshow: %s, season: %s, episode: %s' % (
             title, filepath, year, tvshow, season, episode))
         subtitlesDict = {}
         threads = []
-        prevTimeout = socket.getdefaulttimeout()
-        socket.setdefaulttimeout(timeout)
         lock = threading.Lock()
         seekers = []
         for provider in providers:
@@ -221,6 +208,9 @@ class SubsSeeker:
             if provider.error is not None:
                 self.log.debug("provider '%s' has 'error' flag set, skipping...", provider)
             else:
+                for name in ('SEARCH_TIMEOUT', 'API_TIMEOUT', 'TIMEOUT'):  # of the requests of its service.py
+                    if hasattr(getattr(provider, 'module', None), name):
+                        setattr(provider.module, name, timeout)
                 seekers.append(provider)
         if len(seekers) == 1:
             self._searchSubtitles(lock, subtitlesDict, updateCB, seekers[0], title, filepath, langs, season, episode, tvshow, year)
@@ -232,7 +222,6 @@ class SubsSeeker:
                 t.start()
             for t in threads:
                 t.join()
-        socket.setdefaulttimeout(prevTimeout)
         return subtitlesDict
 
     def getSubtitlesList(self, subtitles_dict, provider=None, langs=None, synced=False, nonsynced=False):
@@ -326,7 +315,7 @@ class SubsSeeker:
             self.log.debug('found more subtitles: "%s"', str(subfiles))
             subfile = choosefile_cb(subfiles)
             if subfile is None:
-                self.log.debug('no subtitles file choosed!')
+                self.log.debug('no subtitles file chosen!')
                 return
             self.log.debug('selected subtitle: "%s"', subfile)
         ext = os.path.splitext(subfile)[1].lower()
@@ -343,8 +332,10 @@ class SubsSeeker:
                 # Sanitize the filename to remove slashes and double dots
                 filename = sub(r'[\\/]', '_', filename)  # Replace slashes with underscores
                 filename = sub(r'\.\.', '.', filename)  # Replace double dots with a single dot
-                if os.path.splitext(filename)[1].lower() not in self.SUBTILES_EXTENSIONS:
-                    filename = os.path.splitext(filename)[0] + ext
+                root, oldExt = os.path.splitext(filename)
+                if oldExt.lower() not in self.SUBTILES_EXTENSIONS:
+                    # "Movie.x264-GROUP" has no extension
+                    filename = (root if oldExt.lower() in ('.txt', '.zip', '.rar', '.mkv', '.mp4', '.avi') else filename) + ext
             elif save_as == 'video':
                 self.log.debug('filename creating by "video" setting')
                 videopath = subtitles_dict[seeker.id].get('params', {}).get('filepath')
@@ -372,21 +363,10 @@ class SubsSeeker:
         os.makedirs(os.path.dirname(download_path), exist_ok=True)
 
         if os.path.isfile(download_path) and overwrite_cb is not None:
-            ret = overwrite_cb(download_path)
-            if ret is None:
-                self.log.debug('overwrite cancelled, returning temp path')
-                return subfile
-            elif not ret:
+            if not overwrite_cb(download_path):  # no or cancelled
                 self.log.debug('not overwriting, returning temp path')
                 return subfile
-            elif ret:
-                self.log.debug('overwriting')
-                try:
-                    shutil.move(subfile, download_path)
-                    return download_path
-                except Exception as e:
-                    self.log.error('moving "%s" to "%s" - %s', os.path.split(subfile)[-2:], os.path.split(download_path)[-2:], str(e))
-                    return subfile
+            self.log.debug('overwriting')
         try:
             shutil.move(subfile, download_path)
         except Exception as e:
@@ -400,27 +380,9 @@ class SubsSeeker:
                 return s
 
     def getProviders(self, langs=None, movie=True, tvshow=True):
-        def check_langs(provider):
-            for lang in provider.supported_langs:
-                        if lang in langs:
-                            return True
-            return False
-
-        providers = set()
-        for provider in self.seekers:
-            if provider.error is None and provider.settings_provider.getSetting('enabled'):
-                if langs:
-                    if check_langs(provider):
-                        if movie and provider.movie_search:
-                            providers.add(provider)
-                        if tvshow and provider.tvshow_search:
-                            providers.add(provider)
-                else:
-                    if movie and provider.movie_search:
-                        providers.add(provider)
-                    if tvshow and provider.tvshow_search:
-                        providers.add(provider)
-        return list(providers)
+        return [x for x in self.seekers if x.error is None and x.settings_provider.getSetting('enabled') and
+                (not langs or any(lang in langs for lang in x.supported_langs)) and
+                (movie and x.movie_search or tvshow and x.tvshow_search)]
 
     def _searchSubtitles(self, lock, subtitlesDict, updateCB, seeker, title, filepath, langs, season, episode, tvshow, year):
         try:

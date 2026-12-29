@@ -38,8 +38,10 @@ from Screens.VirtualKeyBoard import VirtualKeyBoard
 from Tools.Directories import SCOPE_CURRENT_SKIN, resolveFilename
 from enigma import ePicLoad, getDesktop
 
-from .compat import eConnectCallback
 from Tools.LoadPixmap import LoadPixmap
+from .compat import eConnectCallback
+from .seekers.utilities import allLang
+from .settings import getSearchLanguage
 
 
 HTTP_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:138.0) Gecko/20100101 Firefox/138.0"
@@ -154,7 +156,7 @@ class MyLanguageSelection(Screen):
         <widget source="languages" render="Listbox" position="0,0" size="380,400" scrollbarMode="showOnDemand">
             <convert type="TemplatedMultiContent">
                 {"template": [
-                        MultiContentEntryText(pos = (80, 10), size = (200, 50), flags = RT_HALIGN_LEFT, text = 1), # index 1 is the language name,
+                        MultiContentEntryText(pos = (80, 0), size = (290, 50), flags = RT_HALIGN_LEFT | RT_VALIGN_CENTER, text = 1), # index 1 is the language name,
                         MultiContentEntryPixmap(pos = (10, 5), size = (60, 40), png = 2, flags = BT_SCALE | BT_KEEP_ASPECT_RATIO), # index 2 is the pixmap
                     ],
                  "fonts": [gFont("Regular", 20)],
@@ -183,7 +185,7 @@ class MyLanguageSelection(Screen):
         self.setTitle(_("Language selection"))
         pos = 0
         for pos, x in enumerate(self['languages'].list):
-            if x[0] == self.oldActiveLanguage:
+            if getSearchLanguage(x[0]) == self.oldActiveLanguage:
                 self["languages"].index = pos
                 break
 
@@ -203,14 +205,12 @@ class MyLanguageSelection(Screen):
                 ("Persian", "fa", "IR"),
                 ("Suomi", "fi", "FI"),
                 ("Français", "fr", "FR"),
-                ("Frysk", "fy", "NL"),
                 ("Hebrew", "he", "IL"),
                 ("Hrvatski", "hr", "HR"),
                 ("Bosanski", "bs", "BS"),
                 ("Magyar", "hu", "HU"),
                 ("Íslenska", "is", "IS"),
                 ("Italiano", "it", "IT"),
-                ("Kurdish", "ku", "KU"),
                 ("Lietuvių", "lt", "LT"),
                 ("Latviešu", "lv", "LV"),
                 ("Nederlands", "nl", "NL"),
@@ -229,9 +229,9 @@ class MyLanguageSelection(Screen):
                 ("Türkçe", "tr", "TR"),
                 ("Ukrainian", "uk", "UA")]:
             if str(lang[1] + "_" + lang[2]) not in languageCountryList:
-                print('adding', lang)
                 languageList.append((str(lang[1] + "_" + lang[2]), lang))
-        MyLanguageSelection.LANGUAGE_LIST = languageList
+        supported = allLang()  # the providers know no other ones
+        MyLanguageSelection.LANGUAGE_LIST = [x for x in languageList if getSearchLanguage(x[0]) in supported]
 
     def getLanguageList(self):
         if len(MyLanguageSelection.LANGUAGE_LIST) == 0:
@@ -247,7 +247,7 @@ class MyLanguageSelection(Screen):
         self["languages"].list = list
 
     def save(self):
-        self.close(self['languages'].list[self['languages'].index][0][:2])
+        self.close(getSearchLanguage(self['languages'].list[self['languages'].index][0]))
 
     def cancel(self):
         self.close()
@@ -318,6 +318,12 @@ class DelayMessageBox(MessageBox):
         self.skinName = "MessageBox"
 
 
+def getEventTitles(session):
+    """titles of the current and the next event of the channel"""
+    events = (session.screen["Event_Now"].getEvent(), session.screen["Event_Next"].getEvent())
+    return [event.getEventName() for event in events if event]
+
+
 def messageCB(text):
     print(text)
 
@@ -336,9 +342,11 @@ def getFps(session, validOnly=False):
     info = service and service.info()
     if not info:
         return None
-    fps = info.getInfo(iServiceInformation.sFrameRate)
+    fps = info.getInfo(iServiceInformation.sFrameRate) / 1000
+    if fps > 47:  # subtitles of 50/59.94/60 fps videos count the frames of 25/29.97/30 fps
+        fps /= 2
     if fps > 0:
-        fps = fps_float("%.3f" % (fps / float(1000)))
+        fps = fps_float("%.3f" % fps)
         if validOnly:
             validFps = min([23.976, 23.98, 24.0, 25.0, 29.97, 30.0], key=lambda x: abs(x - fps))
             if fps != validFps and abs(fps - validFps) > 0.01:

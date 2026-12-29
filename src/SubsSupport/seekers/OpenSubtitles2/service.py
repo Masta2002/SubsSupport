@@ -131,7 +131,7 @@ def download_subtitles(subtitles_list, pos, zip_subs, tmp_sub_dir, sub_folder, s
         token, api_url = login(force=True)
         response = requests.post(api_url + "/download", json=payload, headers=_headers(api_key, token), timeout=API_TIMEOUT)
     if response.status_code == 406:  # daily download quota used up
-        raise SubtitlesDownloadError(SubtitlesErrors.UNKNOWN_ERROR, response.json().get("message", "download limit reached"))
+        raise SubtitlesDownloadError(SubtitlesErrors.UNKNOWN_ERROR, response.json().get("message", _("download limit reached")))
     response.raise_for_status()
     data = response.json()
     log(__name__, "remaining downloads: %s" % data.get("remaining"))

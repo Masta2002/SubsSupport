@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SubsSupport _ enigma2-plugin by mx3L\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 13:23+0100\n"
+"POT-Creation-Date: 2026-12-29 14:58+0100\n"
 "PO-Revision-Date: 2026-10-02 20:30+0200\n"
 "Last-Translator: Mr.Servo <mrservo via GitHub.com>\n"
 "Language-Team: OpenSPA <openspa.info>\n"
@@ -110,7 +110,7 @@ msgid "Auto detect"
 msgstr "Automatisch erkennen"
 
 msgid "Auto sync to current event"
-msgstr "Automatische Synchronisierung mit dem aktuellen Ereignis"
+msgstr "Automatisch mit der aktuellen Sendung synchronisieren"
 
 msgid "Automatic"
 msgstr "Automatisch"
@@ -229,9 +229,6 @@ msgstr "Untertitel bereinigen"
 msgid "Close"
 msgstr "Schließen"
 
-msgid "Color"
-msgstr "Farbe"
-
 msgid "Contributors"
 msgstr "Mitwirkende"
 
@@ -247,7 +244,7 @@ msgstr "Die Details zu diesem Film konnten nicht abgerufen werden."
 msgid "Croatian"
 msgstr "Kroatisch"
 
-msgid "Currently choosed subtitles"
+msgid "Currently chosen subtitles"
 msgstr "Aktuell gewählte Untertitel"
 
 msgid "Czech"
@@ -358,7 +355,7 @@ msgid "English"
 msgstr "Englisch"
 
 msgid "Entries count:"
-msgstr "gezählte Einträge:"
+msgstr "Einträge:"
 
 msgid "Episode"
 msgstr "Episode"
@@ -493,6 +490,9 @@ msgstr "Hindi"
 
 msgid "History"
 msgstr "Verlauf"
+
+msgid "How long a provider may take for an answer while searching."
+msgstr "Wie lange ein Anbieter bei der Suche für eine Antwort brauchen darf."
 
 msgid "Hungarian"
 msgstr "Ungarisch"
@@ -747,7 +747,7 @@ msgid "Playback and sync"
 msgstr "Wiedergabe und Sync"
 
 msgid "Player delay"
-msgstr "Spieler-Verzögerung"
+msgstr "Player-Verzögerung"
 
 msgid "Polish"
 msgstr "Polnisch"
@@ -788,8 +788,30 @@ msgstr "OK drücken, um die Untertitelzeile auszuwählen"
 msgid "Press RED to open subtitle picker - Press OK to hide/unhide - Press MENU to open subtitle style settings - Press INFO to open help screen"
 msgstr "ROT: Untertitelauswahl - OK: ein-/ausblenden - MENU: Untertitelstil-Einstellungen - INFO: Hilfe"
 
+msgid "Prijevodi-Online API key OK"
+msgstr "API-Schlüssel von Prijevodi-Online in Ordnung"
+
+#, python-format
+msgid "Prijevodi-Online API key OK (%s, tokens: %s)"
+msgstr "API-Schlüssel von Prijevodi-Online in Ordnung (%s, Token: %s)"
+
+msgid "Prijevodi-Online API key rejected"
+msgstr "API-Schlüssel von Prijevodi-Online abgelehnt"
+
 msgid "Prijevodi-Online did not return a subtitle file"
 msgstr "Prijevodi-Online hat keine Untertiteldatei geliefert"
+
+msgid "Prijevodi-Online downloads need an API key (\"API pristup\" subscription), see the provider settings"
+msgstr "Downloads von Prijevodi-Online brauchen einen API-Schlüssel (Abo \"API pristup\"), siehe Anbieter-Einstellungen"
+
+msgid "Prijevodi-Online: no API key set"
+msgstr "Prijevodi-Online: kein API-Schlüssel eingetragen"
+
+msgid "Prijevodi-Online: not enough tokens for this subtitle"
+msgstr "Prijevodi-Online: nicht genug Token für diesen Untertitel"
+
+msgid "Prijevodi-Online: the \"API pristup\" subscription of this key is not active"
+msgstr "Prijevodi-Online: Das Abo \"API pristup\" dieses Schlüssels ist nicht aktiv"
 
 msgid "Provider"
 msgstr "Anbieter"
@@ -962,9 +984,6 @@ msgstr "Kursiv und Fett eigens einstellen"
 msgid "Settings"
 msgstr "Einstellungen"
 
-msgid "Settings TMDB data Path"
-msgstr "Pfad für TMDB-Daten"
-
 msgid "Shadow"
 msgstr "Schatten"
 
@@ -1101,6 +1120,10 @@ msgstr "SubsSupport-Einstellungen"
 msgid "Subtitle"
 msgstr "Untertitel"
 
+#, python-format
+msgid "Subtitle saved: %s"
+msgstr "Untertitel gespeichert: %s"
+
 msgid "Subtitle translation mode"
 msgstr "Übersetzungsmodus der Untertitel"
 
@@ -1202,6 +1225,9 @@ msgstr "Sync-Verzögerung"
 msgid "TMDB Scraper"
 msgstr "TMDB-Suche"
 
+msgid "TMDB data path"
+msgstr "Pfad für TMDB-Daten"
+
 msgid "TV show"
 msgstr "TV-Sendung"
 
@@ -1240,11 +1266,17 @@ msgstr "Titel"
 msgid "Titlovi.com login failed, check username/password"
 msgstr "Anmeldung bei Titlovi.com fehlgeschlagen, Benutzername/Passwort prüfen"
 
+msgid "Titlovi.com needs a username and a password (provider settings)"
+msgstr "Titlovi.com braucht Benutzername und Passwort (Anbieter-Einstellungen)"
+
 msgid "Titulky.com daily limit reached, captcha required"
 msgstr "Titulky.com-Tageslimit erreicht, Captcha erforderlich"
 
 msgid "Titulky.com download link not found"
 msgstr "Titulky.com-Downloadlink nicht gefunden"
+
+msgid "Titulky.com login failed, check username/password"
+msgstr "Anmeldung bei Titulky.com fehlgeschlagen, Benutzername/Passwort prüfen"
 
 msgid "Titulky.com refused the download, login required"
 msgstr "Titulky.com hat den Download verweigert, Anmeldung erforderlich"
@@ -1382,13 +1414,16 @@ msgid "blue"
 msgstr "Blau"
 
 msgid "border"
-msgstr "Grenze"
+msgstr "Umrandung"
 
 msgid "bottom"
 msgstr "unten"
 
 msgid "brown"
 msgstr "Braun"
+
+msgid "bulk downloads are not allowed"
+msgstr "Massen-Downloads sind nicht erlaubt"
 
 msgid "cancel"
 msgstr "abbrechen"
@@ -1408,8 +1443,14 @@ msgstr "ändere externen Untertitelstatus"
 msgid "change subtitles fps"
 msgstr "ändere Untertitel-FPS"
 
+msgid "closed captions"
+msgstr "Closed Captions"
+
 msgid "cream"
 msgstr "Creme"
+
+msgid "daily download limit reached"
+msgstr "Tageslimit für Downloads erreicht"
 
 msgid "dark grey"
 msgstr "Dunkelgrau"
@@ -1433,8 +1474,17 @@ msgstr "Dodgerblau"
 msgid "download error occurred, for details see %s"
 msgstr "Fehler beim Herunterladen, Details siehe %s"
 
+msgid "download limit for this film reached"
+msgstr "Download-Limit für diesen Film erreicht"
+
+msgid "download limit reached"
+msgstr "Download-Limit erreicht"
+
 msgid "downloading subtitles..."
 msgstr "lade Untertiteln herunter..."
+
+msgid "downloads are blocked for now"
+msgstr "Downloads sind zurzeit gesperrt"
 
 msgid "dynamic"
 msgstr "Dynamisch"
@@ -1504,7 +1554,7 @@ msgid "light yellow"
 msgstr "Hellgelb"
 
 msgid "loading subtitles list"
-msgstr "laden die Untertitelliste"
+msgstr "Untertitelliste wird geladen"
 
 msgid "login"
 msgstr "Anmeldung"
@@ -1600,6 +1650,10 @@ msgstr "Verzögerung für diese Sendung und diesen Sender speichern"
 msgid "search"
 msgstr "Suche"
 
+#, python-format
+msgid "search error occurred, for details see %s"
+msgstr "Bei der Suche ist ein Fehler aufgetreten, Details siehe %s"
+
 msgid "seconds"
 msgstr "Sekunden"
 
@@ -1625,7 +1679,7 @@ msgid "skip previous subtitle by setting time in minutes"
 msgstr "Überspringen des vorherigen Untertitels durch Einstellen der Zeit in Minuten"
 
 msgid "skip subtitle to current event position"
-msgstr "Untertitel zur aktuellen Ereignisposition überspringen"
+msgstr "Untertitel zur aktuellen Position der Sendung springen"
 
 msgid "skip to next subtitle"
 msgstr "zum nächsten Untertitel springen"
@@ -1659,6 +1713,12 @@ msgstr "synchronisiert"
 
 msgid "teletext"
 msgstr "Videotext"
+
+msgid "the site asks for a captcha, download it once on the website"
+msgstr "Die Seite verlangt ein Captcha, bitte einmal auf der Webseite herunterladen"
+
+msgid "too many downloads, try again in a moment"
+msgstr "Zu viele Downloads, gleich noch einmal versuchen"
 
 msgid "top"
 msgstr "oben"

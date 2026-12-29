@@ -61,8 +61,6 @@ class SubRipParser(BaseParser):
                 endTag = self.italicEnd(text)
             elif style == 'bold':
                 endTag = self.boldEnd(text)
-            elif style == 'underline':
-                endTag = True
             # looking for start/end tag on the same line
             else:
                 if self.italicStart(text):
@@ -88,18 +86,18 @@ class SubRipParser(BaseParser):
         timings = list(re.finditer(r'^[ \t]*(\d+):(\d+):(\d+),(\d+)[ \t]*-->[ \t]*(\d+):(\d+):(\d+),(\d+)[^\n]*$', srtText, re.MULTILINE))
         for idx, s in enumerate(timings):
             try:
-                shour, smin, ssec, smsec = int(s.group(1)), int(s.group(2)), int(s.group(3)), int(s.group(4))
+                shour, smin, ssec, smsec = int(s.group(1)), int(s.group(2)), int(s.group(3)), int(s.group(4).ljust(3, '0'))
                 start_time = int((shour * 3600 + smin * 60 + ssec) * 1000 + smsec)
-                ehour, emin, esec, emsec = int(s.group(5)), int(s.group(6)), int(s.group(7)), int(s.group(8))
+                ehour, emin, esec, emsec = int(s.group(5)), int(s.group(6)), int(s.group(7)), int(s.group(8).ljust(3, '0'))
                 end_time = int((ehour * 3600 + emin * 60 + esec) * 1000 + emsec)
                 lines = srtText[s.end():timings[idx + 1].start() if idx + 1 < len(timings) else len(srtText)].strip('\n').split('\n')
                 if idx + 1 < len(timings) and lines[-1].strip().isdigit():
                     lines.pop()
                 sub_text = '\n'.join(lines).strip()
-                if sub_text:  # empty cue
+                if self.removeTags(sub_text):  # not for an empty cue
                     subs.append(self.createSub(sub_text, start_time, end_time))
             except Exception as e:
-                raise ParseError(str(e) + ', subtitle_index: %d' % (idx + 1))
+                raise ParseError(str(e) + ', subtitle_index: %d' % (idx + 1)) from e
 
         return subs
 
@@ -117,9 +115,3 @@ class SubRipParser(BaseParser):
 
     def underlineStart(self, text):
         return text.lower().find('<u>') != -1
-
-    def underlineEnd(self, text):
-        return text.lower().find('</u>') != -1
-
-
-parserClass = SubRipParser

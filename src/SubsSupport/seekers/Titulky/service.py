@@ -115,7 +115,7 @@ def _login():
     r.raise_for_status()
     if 'BadLogin' in r.text or not session.cookies.get('LogonLogin'):
         raise SubtitlesDownloadError(SubtitlesErrors.INVALID_CREDENTIALS_ERROR,
-                                     'Login to Titulky.com failed, check username/password in the provider settings')
+                                     _("Titulky.com login failed, check username/password"))
     _logged_in = (username, password)
 
 

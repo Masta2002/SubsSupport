@@ -16,11 +16,11 @@
 #
 #################################################################################
 
+from http.client import HTTPException
 import os
-import traceback
 
 from .parsers.baseparser import ParseError, NoSubtitlesParseError
-from .seekers.utilities import getFileSize, SimpleLogger
+from .seekers.utilities import SimpleLogger
 from .utils import load, decode
 
 
@@ -45,45 +45,28 @@ class SubsLoader:
         self._encodings = ['utf-8']
         if encodings:
             self._encodings = encodings
-        self._row_parsing = False
         self.log = SimpleLogger('SubsLoader',)
-
-    def toggle_row_parsing(self):
-        if self._row_parsing:
-            self.set_row_parsing(False)
-        else:
-            self.set_row_parsing(True)
 
     def set_row_parsing(self, val):
         for parser in self._parsers:
             parser.rowParse = val
-        if val:
-            self.log.info("setting row parsing for Parsers")
-            self._row_parsing = True
-        else:
-            self.log.info("setting block parsing for Parsers")
-            self._row_parsing = False
+        self.log.info("setting %s parsing for Parsers", "row" if val else "block")
 
     def change_encodings(self, encodings):
         self.log.info("changing encoding group to: %s" % str(encodings))
         self._encodings = encodings
 
-    def change_encoding(self, text, current_encoding):
-        try:
-            decoded_text, encoding = decode(text, self._encodings, current_encoding)
-        except Exception:
-            traceback.print_exc()
-            self.log.error("cannot decode subtitles'")
-            raise DecodeError()
-
-        return decoded_text, encoding
-
     def load(self, subfile, current_encoding=None, fps=None, preferred_encoding=None):
         filename = os.path.basename(subfile)
         self.log.info("<%s> loading ...", filename)
+        text = self._load(subfile)
         tried = set()
         while True:
-            decoded_text, encoding = self._process_path(subfile, current_encoding, preferred_encoding)
+            try:
+                decoded_text, encoding = decode(text, self._encodings, current_encoding, preferred=preferred_encoding)
+            except Exception:
+                self.log.error("<%s> %s", filename, "cannot decode")
+                raise DecodeError(subfile) from None
             preferred_encoding = None
             if encoding in tried:
                 # decode() skips the encodings which cannot decode the text and starts again at the first one,
@@ -104,25 +87,19 @@ class SubsLoader:
             self.log.info("<%s> successfully loaded", filename)
             return sublist, encoding
 
-    def _process_path(self, subfile, current_encoding=None, preferred_encoding=None):
+    def _load(self, subfile):
         filename = os.path.basename(subfile)
-        size = getFileSize(subfile)
-        if size and size > SUBTITLES_FILE_MAX_SIZE:
-            self.log.error("<%s> subtitles file too big (%dKB > %dKB)!", filename, size // 1024, SUBTITLES_FILE_MAX_SIZE // 1024)
-            raise LoadError('"%s" - subtitles file too big: %dKB > %dKB' % (filename, size // 1024, SUBTITLES_FILE_MAX_SIZE // 1024))
         try:
-            text = load(subfile)
-        except OSError as e:  # URLError too
+            text = load(subfile, SUBTITLES_FILE_MAX_SIZE + 1)
+        except (OSError, HTTPException, ValueError) as e:  # URLError is an OSError, ValueError: invalid url
             self.log.error("<%s> %s", filename, str(e))
-            raise LoadError(subfile)
-        try:
-            decoded_text, encoding = decode(text, self._encodings, current_encoding, preferred=preferred_encoding)
-        except Exception:
-            self.log.error("<%s> %s", filename, "cannot decode")
-            raise DecodeError(subfile)
-        return decoded_text, encoding
+            raise LoadError(subfile) from e
+        if len(text) > SUBTITLES_FILE_MAX_SIZE:
+            self.log.error("<%s> subtitles file too big (> %dKB)!", filename, SUBTITLES_FILE_MAX_SIZE // 1024)
+            raise LoadError('"%s" - subtitles file too big: > %dKB' % (filename, SUBTITLES_FILE_MAX_SIZE // 1024))
+        return text
 
-    def _parse(self, text, ext=None, fps=None, strict=False):
+    def _parse(self, text, ext=None, fps=None):
         self.log.info("looking for '%s' parser", str(ext))
         for parser in self._parsers:
             if not ext:
@@ -135,8 +112,6 @@ class SubsLoader:
                     return parser.parse(text, fps)
                 except ParseError as e:
                     self.log.error("<%s>: %s", parser, str(e))
-                    if strict:
-                        raise
         for parser in self._parsers:
             self.log.info("trying parsing with <%s>", parser)
             try:

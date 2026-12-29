@@ -1,8 +1,4 @@
-'''
-Created on Sep 16, 2014
-
-@author: marko
-'''
+from bisect import bisect_right
 import os
 import time
 
@@ -22,7 +18,7 @@ from skin import parseColor
 
 from . import _
 from .compat import eConnectCallback
-from .e2_utils import getFps, fps_float, getDesktopSize, scaled
+from .e2_utils import getEventTitles, getFps, fps_float, getDesktopSize, scaled
 from .parsers.baseparser import ParseError
 from .process import LoadError, DecodeError, ParserNotFoundError
 from .utils import ChannelDelayStore
@@ -43,17 +39,7 @@ class SubsSupportDVB:
     def __init__(self, session):
         self.session = session
         self.subsSettings = initSubsSettings()
-        session.openWithCallback(self.subsChooserCB, SubsChooser, self.subsSettings, searchSupport=True, historySupport=True, titleList=self.getTitleList())
-
-    def getTitleList(self):
-        eventList = []
-        eventNow = self.session.screen["Event_Now"].getEvent()
-        eventNext = self.session.screen["Event_Next"].getEvent()
-        if eventNow:
-            eventList.append(eventNow.getEventName())
-        if eventNext:
-            eventList.append(eventNext.getEventName())
-        return eventList
+        session.openWithCallback(self.subsChooserCB, SubsChooser, self.subsSettings, searchSupport=True, historySupport=True, titleList=getEventTitles(session))
 
     def subsChooserCB(self, subfile=None, embeddedSubtitle=None, forceReload=False):
         if subfile is not None:
@@ -356,7 +342,7 @@ class DVBExternalStyleScreen(Screen, ConfigListScreen, HelpableScreen):
     """
     skin = """
     <screen position="center,center" size="900,522" resolution="1280,720">
-        <widget name="config" position="10,10" size="880,450" scrollbarMode="showOnDemand" />
+        <widget name="config" position="10,10" size="880,450" font="Regular;20" itemHeight="30" scrollbarMode="showOnDemand" />
         <eLabel position="10,470" size="880,2" backgroundColor="grey" />
         <ePixmap pixmap="skin_default/buttons/key_red.png" position="10,485" size="35,25" transparent="1" alphatest="on" scale="1" />
         <widget source="key_red" render="Label" position="50,485" size="240,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" transparent="1" />
@@ -501,8 +487,6 @@ class SubsControllerDVB(Screen, HelpableScreen):
         self.subtitlesTimer = eTimer()
         self.subtitlesTimer_conn = eConnectCallback(self.subtitlesTimer.timeout, self.updateSubtitlesTime)
         self.subtitlesTimerStep = 500
-        self._baseTime = 0
-        self._accTime = 0
         self.statusLocked = False
         self["instruction"] = Label(_("Press RED to open subtitle picker - Press OK to hide/unhide - Press MENU to open subtitle style settings - Press INFO to open help screen"))
         self['subtitle'] = Label()
@@ -551,6 +535,14 @@ class SubsControllerDVB(Screen, HelpableScreen):
             self.onFirstExecBegin.append(self.firstSync)
         self.onClose.append(self.engine.close)
         self.onClose.append(self.delTimers)
+        self.onClose.append(self.showDvbSubtitles)
+
+    def showDvbSubtitles(self):  # hidden while the player is open
+        try:
+            from Screens.InfoBar import InfoBar
+            InfoBar.instance.restartSubtitle()
+        except Exception as e:
+            print("[SubsSupportDVB] cannot show the DVB subtitles again: %s" % e)
 
     def applyExternalStyleNow(self):
         r = self.engine.renderer
@@ -640,8 +632,7 @@ class SubsControllerDVB(Screen, HelpableScreen):
     def onRenderSub(self, sub):
         if self['subtitle'].visible:
             self.updateSubtitle(sub, True)
-        if self['subtitlesTime'].visible:
-            self.updateSubtitlesTime(sub)
+        self.updateSubtitlesTime(sub)
 
     def onHideSub(self, sub):
         # called before the engine moves to the next position
@@ -656,6 +647,7 @@ class SubsControllerDVB(Screen, HelpableScreen):
         self.showStatus(True)
 
     def showStatus(self, withTimer=False):
+        self.hideTimer.stop()
         sub = self.engine.getCurrentSub()
         active = self.engine.renderer.subShown
         self.updateSubtitle(sub, active)
@@ -704,18 +696,14 @@ class SubsControllerDVB(Screen, HelpableScreen):
         self['subtitlesPosition'].setText("%s: %d / %d" % (_("Subtitles Position"), position + 1, len(self.engine.subsList)))
 
     def updateSubtitlesTime(self, sub=None):
-        if sub:
-            self._baseTime = sub['start'] * self.engine.fpsRatio / 90
-            self._accTime = 0
-            if not self.engine.isPaused():
-                self.startSubtitlesTimer()
-        else:
-            self._accTime += self.subtitlesTimerStep
-        self._subtitlesTime = self._baseTime + self._accTime
+        if sub and not self.engine.isPaused():
+            self.startSubtitlesTimer()
         if self['subtitlesTime'].visible:
-            st = self._subtitlesTime / 1000
-            time = "%d:%02d:%02d" % (st / 3600, st % 3600 / 60, st % 60)
-            self['subtitlesTime'].setText("%s: %s" % (_("Subtitles Time"), time))
+            subsTime = self.engine.getSubtitlesTime()
+            if subsTime is None:  # paused
+                subsTime = self.engine.getCurrentSub()['start'] * self.engine.fpsRatio / 90
+            st = max(int(subsTime), 0) // 1000
+            self['subtitlesTime'].setText("%s: %d:%02d:%02d" % (_("Subtitles Time"), st // 3600, st % 3600 // 60, st % 60))
 
     def updateSubtitlesFps(self):
         subsFps = self.engine.getSubsFps()
@@ -843,8 +831,9 @@ class SubsControllerDVB(Screen, HelpableScreen):
                 message = progress is None and _("cannot sync to event, event is not available") or _("No saved delay for this channel")
                 self.session.open(MessageBox, message, MessageBox.TYPE_INFO, simple=True, timeout=3)
             return False
-        if entry.get('fps'):
-            self.engine.setSubsFps(fps_float(entry['fps']))
+        fps = entry.get('fps') or getFps(self.session, True)  # saved without: the original speed
+        if fps and str(fps_float(fps)) != str(self.engine.getSubsFps()):
+            self.engine.setSubsFps(fps_float(fps))
             self.updateSubtitlesFps()
         delay = entry.get('delay', 0)
         self.engine.seekTo(progress + delay)
@@ -931,7 +920,6 @@ class SubsEngineDVB:
     def __init__(self, session, engineSettings, renderer):
         self.session = session
         self.renderer = renderer
-        self.delay = 0
         self.__position = 0
         self.subsFpsRatio = 1  # subtitles fps / video fps
         self.fpsRatio = 1  # subsFpsRatio * fps drift override, used for timing
@@ -1019,7 +1007,6 @@ class SubsEngineDVB:
     def setRefTime(self):
         self.reftime = time.time() * 1000
         self.refposition = self.position
-        self.delay = 0
 
     def isPaused(self):
         return self.paused
@@ -1076,56 +1063,42 @@ class SubsEngineDVB:
         if self.position < len(self.subsList) - 1:
             self.position += 1
             self.toTime = self.reftime + ((self.subsList[self.position]['start'] - self.subsList[self.refposition]['start']) / 90 * self.fpsRatio)
-            timeout = ((self.subsList[self.position]['start'] - self.subsList[self.position - 1]['end']) / 90 * self.fpsRatio) + self.delay
-            self.waitTimer.start(int(timeout), True)
+            self.startWaitTimer()
+
+    def startWaitTimer(self):
+        self.waitTimer.start(max(int(self.toTime - time.time() * 1000), 0), True)
 
     def doWait(self):
-        timeNow = time.time() * 1000
-        delay = int(self.toTime - timeNow)
+        delay = int(self.toTime - time.time() * 1000)
         if delay > 50:
             self.waitTimer.start(delay, True)
-        elif delay <= 50 and delay >= 0:
-            print("[SubsEngineDVB] sub shown sooner by %s ms" % (delay))
-            self.delay = 0
-            self.waitTimer.stop()
-            self.renderSub()
-            self.startHideTimer()
         else:
-            print("[SubsEngineDVB] sub shown later by %s ms" % (abs(delay)))
-            self.delay = delay
-            self.waitTimer.stop()
+            print("[SubsEngineDVB] sub shown %s ms %s" % (abs(delay), "sooner" if delay >= 0 else "later"))
             self.renderSub()
             self.startHideTimer()
 
-    def seekTo(self, time):
+    def seekTo(self, subsTime):
+        """Moves the subtitles timeline to a time in ms (fps ratio applied), between two subtitles nothing is shown."""
         self.waitTimer.stop()
         self.hideTimer.stop()
         print("[SubsEngineDVB] seekTo, position before seek: %d" % self.position)
-        firstSub = self.subsList[0]
-        lastSub = self.subsList[-1]
-        position = self.position
-        if time > lastSub['start'] / 90 * self.fpsRatio:
-            position = len(self.subsList) - 1
-        elif time < firstSub['start'] / 90 * self.fpsRatio:
-            position = 0
-        elif abs(time - (firstSub['start'] / 90 * self.fpsRatio)) < abs(time - (lastSub['start'] / 90 * self.fpsRatio)):
-            position = 0
-            subStartTime = firstSub['start'] / 90 * self.fpsRatio
-            while time > subStartTime:
-                position += 1
-                subStartTime = self.subsList[position]['start'] / 90 * self.fpsRatio
-        else:
-            position = len(self.subsList) - 1
-            subStartTime = lastSub['start'] / 90 * self.fpsRatio
-            while time < subStartTime:
-                position -= 1
-                subStartTime = self.subsList[position]['start'] / 90 * self.fpsRatio
-        self.position = position
+        starts = [sub['start'] / 90 * self.fpsRatio for sub in self.subsList]
+        self.position = max(bisect_right(starts, subsTime) - 1, 0)  # the last one which has started
         print("[SubsEngineDVB] seekTo, position after seek: %d" % (self.position))
-        self.renderSub()
-        if not self.paused:
-            self.setRefTime()
-            self.startHideTimer()
+        self.setRefTime()
+        self.reftime -= subsTime - starts[self.position]
+        if self.paused:
+            self.renderSub()
+        elif subsTime < starts[self.position]:  # before the first one
+            self.renderer.hideSubtitle()
+            self.toTime = self.reftime
+            self.startWaitTimer()
+        else:
+            if subsTime < self.subsList[self.position]['end'] / 90 * self.fpsRatio:
+                self.renderSub()
+            else:
+                self.renderer.hideSubtitle()
+            self.startHideTimer()  # goes on with the next one when it is over
 
     def seekRelative(self, time):
         self.waitTimer.stop()

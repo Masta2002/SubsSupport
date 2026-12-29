@@ -22,7 +22,7 @@ EMPTY_LINE_RE = re.compile('^[\\s\\-–—♪♫♬#*.,:;!?؟]*$')
 NOTES_RE = re.compile('[♪♫♬#]')
 # zero width space, word joiner and a byte order mark inside the text are always removed;
 # zero width (non-)joiners and direction marks stay, Arabic/Persian/Hebrew text needs them
-INVISIBLE_RE = re.compile('[​⁠﻿]')
+INVISIBLE_RE = re.compile('[\u200b\u2060\ufeff]')
 ADS_RE = re.compile('|'.join([
     r'opensubtitles', r'subscene', r'addic7ed', r'podnapisi', r'yify', r'yts\.[a-z]{2,3}\b',
     r'subdl\b', r'subsource', r'titlovi', r'subtitlecat', r'tvsubtitles',

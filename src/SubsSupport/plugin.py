@@ -13,16 +13,10 @@ initSubsSettings()
 
 
 def openSubtitlesSearch(session, **kwargs):
-	from .subtitles import E2SubsSeeker, SubsSearch  # Loaded when the search is opened, not at the start.
+	from .e2_utils import getEventTitles  # Loaded when the search is opened, not at the start.
+	from .subtitles import E2SubsSeeker, SubsSearch
 	settings = initSubsSettings().search
-	eventList = []
-	eventNow = session.screen["Event_Now"].getEvent()
-	eventNext = session.screen["Event_Next"].getEvent()
-	if eventNow:
-		eventList.append(eventNow.getEventName())
-	if eventNext:
-		eventList.append(eventNext.getEventName())
-	session.open(SubsSearch, E2SubsSeeker(session, settings), settings, searchTitles=eventList, standAlone=True)
+	session.open(SubsSearch, E2SubsSeeker(session, settings), settings, searchTitles=getEventTitles(session), standAlone=True)
 
 
 def openSubtitlesPlayer(session, **kwargs):

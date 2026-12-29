@@ -52,6 +52,22 @@ class TestMicroDVD(unittest.TestCase):
         subs = MicroDVDParser().parse("{1}{1}23.976\n{25}{50}Hello|there\n{75}{100}Second\n", 25)
         self.assertEqual([(s['start'] // 90, s['text']) for s in subs], [(1000, 'Hello\nthere'), (3000, 'Second')])
 
+    def test_header_without_video_fps(self):
+        subs = MicroDVDParser().parse("{1}{1}25\n{25}{50}Hello\n", None)
+        self.assertEqual([(s['start'] // 90, s['text']) for s in subs], [(1000, 'Hello')])
+
+    def test_style_of_all_rows(self):
+        parser = MicroDVDParser()
+        parser.rowParse = True
+        subs = parser.parse("{25}{50}{Y:i}a|b\n{75}{100}{y:b}a|b\n", 25)
+        self.assertEqual([[r['style'] for r in s['rows']] for s in subs], [['italic', 'italic'], ['bold', 'regular']])
+
+
+class TestTimes(unittest.TestCase):
+    def test_short_milliseconds(self):
+        subs = SubRipParser().parse("1\n00:00:01,5 --> 00:00:02,25\na\n")
+        self.assertEqual((subs[0]['start'] // 90, subs[0]['end'] // 90), (1500, 2250))
+
 
 if __name__ == "__main__":
     unittest.main()

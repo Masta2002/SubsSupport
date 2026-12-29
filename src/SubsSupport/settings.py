@@ -18,12 +18,13 @@ from .cleanup import DEFAULT_OPTIONS
 from .seekers import SUBTITLES_SEEKERS
 from .seekers.utilities import N_
 
-# set supported encodings, you have to make sure, that you have corresponding python
-# libraries in %PYTHON_PATH%/encodings/ (ie. iso-8859-2 requires iso_8859_2.searchsubs library)
+try:
+	from enigma import getFontFaces
+	from skin import onReload as skinOnReload
+except ImportError:  # OpenViX needs a restart for another skin
+	skinOnReload = None
 
-# to choose encodings for region you want, visit:
-# https://docs.python.org/release/2.4.4/lib/standard-encodings.html
-
+# Encodings of Python, see https://docs.python.org/3/library/codecs.html#standard-encodings
 # Common encodings for all languages
 ALL_LANGUAGES_ENCODINGS = ['utf-8', 'utf-16']
 
@@ -97,6 +98,23 @@ def getFonts():
 	return FONTS.keys()
 
 
+def restoreFonts():
+	# After a change of the skin without a restart enigma2 only knows the fonts of the new skin.
+	known = getFontFaces()
+	for name, path in FONTS.items():
+		if path and name not in known:
+			addFont(path, name, 100, False)
+
+
+if skinOnReload is not None:
+	skinOnReload.append(restoreFonts)
+
+
+def getSearchLanguage(locale):
+	"""Language code of the providers for a locale: de_DE -> de, pt_BR -> pt-br, nb_NO -> no"""
+	return "pt-br" if locale == "pt_BR" else {"nb": "no", "nn": "no"}.get(locale[:2], locale[:2])
+
+
 def getDefaultFont(fontType):
 	ubuntu = None
 	openpli = None
@@ -123,28 +141,12 @@ def getDefaultFont(fontType):
 	return "Regular"
 
 
-def getEmbeddedFontSizeCfg(defaultFontSizeCfg):
-	try:
-		return config.subtitles.subtitle_fontsize  # the one of enigma2
-	except (AttributeError, KeyError):
-		return defaultFontSizeCfg
-
-
 class ConfigFinalText(ConfigText):
 	def __init__(self, default="", visible_width=60):
 		ConfigText.__init__(self, default, fixed_size=True, visible_width=visible_width)
 
 	def handleKey(self, key, callback=None):
 		pass
-
-	def getValue(self):
-		return ConfigText.getValue(self)
-
-	def setValue(self, val):
-		ConfigText.setValue(self, val)
-
-	def getMulti(self, selected):
-		return ConfigText.getMulti(self, selected)
 
 	def onSelect(self, session):
 		self.allmarked = (self.value != "")
@@ -282,10 +284,6 @@ class ConfigTextWithSuggestionsAndHistory(ConfigText):
 			self.suggestionsWindow.hide()
 		if self.historyWindow is not None:
 			self.historyWindow.hide()
-
-	def getCurrentSelection(self):
-		if self.currentWindow.getlistlenght() > 0:
-			return self.currentWindow.getSelection()
 
 	def currentListUp(self):
 		if self.currentWindow.getlistlenght() > 0:
@@ -615,10 +613,10 @@ def initSearchSettings(configsubsection):
 	configsubsection.downloadHistory.removeActionAsk = ConfigYesNo(default=True)
 	configsubsection.downloadPath = ConfigDirectory(default="/tmp/")
 	configsubsection.tmpPath = ConfigDirectory(default="/tmp/")
-	configsubsection.lang1 = ConfigFinalText(default=language.getLanguage()[:2])
-	configsubsection.lang2 = ConfigFinalText(default=language.getLanguage()[:2])
-	configsubsection.lang3 = ConfigFinalText(default=language.getLanguage()[:2])
-	configsubsection.timeout = ConfigSelection(default="10", choices=[(("%d" % i, "%d s" % i)) for i in range(5, 20)])
+	configsubsection.lang1 = ConfigFinalText(default=getSearchLanguage(language.getLanguage()))
+	configsubsection.lang2 = ConfigFinalText(default=getSearchLanguage(language.getLanguage()))
+	configsubsection.lang3 = ConfigFinalText(default=getSearchLanguage(language.getLanguage()))
+	configsubsection.timeout = ConfigSelection(default="20", choices=[("%d" % i, "%d s" % i) for i in [*range(5, 20), *range(20, 65, 5)]])
 	configsubsection.history = ConfigText(default="")
 	configsubsection.movieProvider = ConfigSelection(default="all", choices=[("all", _("All"))] + [(x.id, x.provider_name) for x in SUBTITLES_SEEKERS if getattr(x, "movie_search", True)])  # all of them, otherwise the saved one is lost
 	configsubsection.tvshowProvider = ConfigSelection(default="all", choices=[("all", _("All"))] + [(x.id, x.provider_name) for x in SUBTITLES_SEEKERS if getattr(x, "tvshow_search", True)])

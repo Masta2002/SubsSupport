@@ -1,11 +1,8 @@
-'''
-Created on Aug 2, 2014
-
-@author: marko
-'''
-
-import sys
 import json
+import os
+import shutil
+import sys
+import tempfile
 import traceback
 
 stdout = None
@@ -67,9 +64,11 @@ def scriptError(e):
     except (ValueError, ImportError):
         from seekers.seeker import SubtitlesErrors, BaseSubtitlesError
     if isinstance(e, BaseSubtitlesError):
-        send(Messages.MESSAGE_ERROR_SCRIPT, {'error_code': e.code, 'provider': e.provider})
+        # unexpected errors have technical texts, maybe with an url: only for the log
+        message = '' if hasattr(e, 'wrapped_error') else e.msg
+        send(Messages.MESSAGE_ERROR_SCRIPT, {'error_code': e.code, 'provider': e.provider, 'message': message})
     else:
-        send(Messages.MESSAGE_ERROR_SCRIPT, {'error_code': SubtitlesErrors.UNKNOWN_ERROR, 'provider': ''})
+        send(Messages.MESSAGE_ERROR_SCRIPT, {'error_code': SubtitlesErrors.UNKNOWN_ERROR, 'provider': '', 'message': ''})
 
 
 def scriptFinished(subtitlesDict):
@@ -120,7 +119,7 @@ def masked(value):
 def main():
     global stdout
     stdout = sys.stdout
-    sys.stdout = open('/tmp/subssupport.log', 'w')
+    sys.stdout = open('/tmp/subssupport.log', 'w', encoding='utf-8')
     sys.stderr = sys.stdout
     options = recieve()
     print('recieved options: %r' % masked(options))
@@ -128,14 +127,18 @@ def main():
         from .seek import SubsSeeker
     except (ValueError, ImportError):
         from seek import SubsSeeker
-    seeker = SubsSeeker(options.get('download_path', '/tmp/'),
-                        options.get('tmp_path', '/tmp/'),
-                        captchaCB, delayCB, messageCB,
-                        options.get('settings'))
-    if options.get('search'):
-        return searchSubtitles(seeker, options['search'])
-    elif options.get('download'):
-        return downloadSubtitles(seeker, options['download'])
+    tmpPath = options.get('tmp_path', '/tmp/')
+    os.makedirs(tmpPath, exist_ok=True)
+    # archives, their files and captchas are gone at the end
+    with tempfile.TemporaryDirectory(prefix='subssupport_', dir=tmpPath, ignore_cleanup_errors=True) as workPath:
+        seeker = SubsSeeker(options.get('download_path', '/tmp/'), workPath, captchaCB, delayCB, messageCB, options.get('settings'))
+        if options.get('search'):
+            return searchSubtitles(seeker, options['search'])
+        elif options.get('download'):
+            subtitles = downloadSubtitles(seeker, options['download'])
+            if subtitles and subtitles.startswith(os.path.join(workPath, '')):  # not saved, only to be loaded
+                subtitles = shutil.move(subtitles, os.path.join(tmpPath, os.path.basename(subtitles)))
+            return subtitles
 
 
 if __name__ == '__main__':

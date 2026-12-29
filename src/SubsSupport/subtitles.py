@@ -1,7 +1,7 @@
 # -*- coding: UTF-8 -*-
 #################################################################################
 #
-#    SubsSupport 1.2.0 for Enigma2
+#    SubsSupport for Enigma2
 #    Coded by mx3L (c) 2014
 #
 #    This program is free software; you can redistribute it and/or
@@ -23,7 +23,6 @@ import re
 import time
 import traceback
 from urllib.parse import quote, unquote, urlencode
-from xml.etree.ElementTree import parse as parse_xml
 
 from twisted.internet import reactor
 from twisted.internet.defer import CancelledError, Deferred, DeferredList, succeed
@@ -34,13 +33,16 @@ from Components.GUIComponent import GUIComponent
 from Components.Label import Label
 from Components.MenuList import MenuList
 from Components.Pixmap import Pixmap
+from Components.Renderer.Listbox import Listbox
 from Components.MultiContent import MultiContentEntryText
 from Components.ServiceEventTracker import ServiceEventTracker
 from Components.Sources.Boolean import Boolean
 from Components.Sources.List import List
+from Components.Sources.Source import Source
 from Components.Sources.StaticText import StaticText
-from Components.config import ConfigSubsection, ConfigSelection, ConfigYesNo, \
+from Components.config import ConfigSelection, ConfigYesNo, \
     configfile, getConfigListEntry, config
+from Screens.AudioSelection import QuickSubtitlesConfigMenu
 from Screens.ChoiceBox import ChoiceBox
 from Screens.HelpMenu import HelpableScreen
 from Screens.InfoBarGenerics import InfoBarSeek, InfoBarNotifications
@@ -48,9 +50,9 @@ from Screens.LocationBox import LocationBox
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
 from Tools import Notifications
-from Tools.Directories import SCOPE_SKIN, SCOPE_PLUGINS, resolveFilename, \
-    fileExists
+from Tools.Directories import SCOPE_PLUGINS, resolveFilename
 from Tools.ISO639 import LanguageCodes
+from Tools.LoadPixmap import LoadPixmap
 from Components.FileList import FileList
 from .compat import eConnectCallback
 from .e2_utils import downloadPage, fetch, messageCB, MyLanguageSelection, \
@@ -58,45 +60,27 @@ from .e2_utils import downloadPage, fetch, messageCB, MyLanguageSelection, \
     BaseMenuScreen, getDesktopSize, getSkinScale, scaled
 from enigma import eTimer, eConsoleAppContainer, eSize, ePoint, RT_HALIGN_LEFT, \
     RT_HALIGN_RIGHT, RT_VALIGN_CENTER, eListboxPythonMultiContent, \
-    getDesktop, iPlayableService, iServiceInformation, gFont, \
-    gRGB, loadPNG, eLabel
+    iPlayableService, iServiceInformation, gFont, \
+    loadPNG, eLabel
 from .parsers import SubRipParser, MicroDVDParser, AssParser, SubViewerParser, WebVTTParser
 from .process import SubsLoader, DecodeError, ParseError, ParserNotFoundError, \
     LoadError
 from .searchsubs import Messages
 from .seek import SubsSeeker, SubtitlesErrors, rankRelease
 from .seekers.utilities import detectSearchParams, languageTranslate
-from skin import parseColor, parsePosition, parseFont
-from .settings import ALL_LANGUAGES_ENCODINGS, colorChoiceList, E2SettingsProvider, ENCODINGS, fontChoiceList, fontSizeChoiceList, getDefaultFont, getEmbeddedFontSizeCfg, initSubsSettings, positionChoiceList, shadowOffsetChoiceList, shadowSizeChoiceList
-from .utils import SimpleLogger, SubsSyncStore, load
+from skin import parseColor, parsePosition
+from .settings import ALL_LANGUAGES_ENCODINGS, E2SettingsProvider, ENCODINGS, initSubsSettings
+from .seekers.utilities import SimpleLogger
+from .utils import SubsSyncStore, load
 from . import cleanup
 from .Tmdb_scraper import search_movies, movie_details
 
 from . import _, __version__
 
-try:
-    from Screens.AudioSelection import QuickSubtitlesConfigMenu
-except ImportError:
-    QuickSubtitlesConfigMenu = None
-
-# localization function
-
 
 def warningMessage(session, text):
     session.open(MessageBox, text, type=MessageBox.TYPE_WARNING, timeout=5)
 
-
-def debug(text, *args):
-    if DEBUG:
-        if len(args) == 1 and isinstance(args[0], tuple):
-            text = text % args[0]
-        else:
-            text = text % (args)
-        print("[SubsSupport] %s" % text)
-
-
-# set debug mode
-DEBUG = False
 
 PARSERS = [SubRipParser, SubViewerParser, MicroDVDParser, AssParser, WebVTTParser]
 
@@ -367,11 +351,10 @@ class SubsStatusScreen(Screen, HelpableScreen):
         subsFps = self.getSubsFps()
         if subsFps is None:
             return
-        currIdx = self.fpsChoices.index(str(subsFps))
-        if currIdx == len(self.fpsChoices) - 1:
+        try:
+            nextIdx = (self.fpsChoices.index(str(subsFps)) + 1) % len(self.fpsChoices)
+        except ValueError:  # another ratio, e.g. restored from an older version
             nextIdx = 0
-        else:
-            nextIdx = currIdx + 1
         self.setSubsFps(fps_float(self.fpsChoices[nextIdx]))
         self.updateSubsFps()
 
@@ -431,18 +414,16 @@ class SubsSupportEmbedded:
     def __init__(self, embeddedSupport, preferEmbedded):
         self.embeddedSupport = embeddedSupport
         self.preferEmbedded = preferEmbedded
-        self.__subStyles = {}
         self.selected_subtitle = None
         self.__pendingSubtitle = None
         self.__pendingTimer = eTimer()
         self.__pendingTimer_conn = eConnectCallback(self.__pendingTimer.timeout, self.__enablePendingSubtitle)
-        self.subtitle_window = self.session.instantiateDialog(SubsEmbeddedScreen, self.subsSettings.embedded)
+        self.subtitle_window = self.session.instantiateDialog(SubsEmbeddedScreen)
         self.subtitle_window.hide()
         if isinstance(self, Screen):
             self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
                     iPlayableService.evStart: self.__serviceChanged,
                     iPlayableService.evEnd: self.__serviceChanged,
-                    # iPlayableService.evUpdatedInfo: self.__updatedInfo
                 })
             self.onClose.append(self.exitEmbeddedSubs)
 
@@ -460,13 +441,6 @@ class SubsSupportEmbedded:
         if self.selected_subtitle:
             self.selected_subtitle = None
             self.subtitle_window.hide()
-
-    def __updatedInfo(self):
-        if not self.selected_subtitle:
-            subtitle = self.getCurrentServiceSubtitle()
-            cachedsubtitle = subtitle.getCachedSubtitle()
-            if cachedsubtitle:
-                self.enableSubtitle(cachedsubtitle)
 
     def enableSubtitleDeferred(self, selectedSubtitle, delay=500):
         """Switch the embedded track a moment later, once the video plays again.
@@ -493,7 +467,6 @@ class SubsSupportEmbedded:
         subtitle = self.getCurrentServiceSubtitle()
         self.selected_subtitle = selectedSubtitle
         if subtitle and self.selected_subtitle:
-            self.resetEmbeddedSubs()
             subtitle.enableSubtitles(self.subtitle_window.instance, self.selected_subtitle)
             self.subtitle_window.show()
             print('[SubsSupportEmbedded] enable embedded subtitles')
@@ -503,123 +476,16 @@ class SubsSupportEmbedded:
                 subtitle.disableSubtitles(self.subtitle_window.instance)
             self.subtitle_window.hide()
 
-    def restartSubtitle(self, deferred=False):
+    def restartSubtitle(self):  # called by QuickSubtitlesConfigMenu too
         if self.selected_subtitle:
             print('[SubsSupportEmbedded] restart embedded subtitles')
-            if deferred:
-                self.enableSubtitleDeferred(self.selected_subtitle)
-            else:
-                self.enableSubtitle(self.selected_subtitle)
-
-    def resetEmbeddedSubs(self, reloadScreen=False, deferRestart=False):
-        if QuickSubtitlesConfigMenu:
-            return
-        print('[SubsSupportEmbedded] updating  embedded screen')
-        scale = ((1, 1), (1, 1))
-        embeddedSettings = self.subsSettings.embedded
-        fontSize = embeddedSettings.font.size.value
-        fontTypeR = embeddedSettings.font.regular.type.value
-        fontTypeI = embeddedSettings.font.italic.type.value
-        fontTypeB = embeddedSettings.font.bold.type.value
-        foregroundColor = "#" + embeddedSettings.color.value
-        foregroundColor = parseColor(foregroundColor)
-        borderColor = "#" + embeddedSettings.shadow.color.value
-        borderColor = parseColor(borderColor)
-        borderWidth = int(embeddedSettings.shadow.size.value)
-        offset = "%s,%s" % (embeddedSettings.shadow.xOffset.value,
-                          embeddedSettings.shadow.yOffset.value)
-        shadowOffset = parsePosition(offset, scale)
-        fontRegular = parseFont("%s;%s" % (fontTypeR, fontSize), scale)
-        fontItalic = parseFont("%s;%s" % (fontTypeI, fontSize), scale)
-        fontBold = parseFont("%s;%s" % (fontTypeB, fontSize), scale)
-        self._loadEmbeddedStyle({"Subtitle_Regular": (fontRegular, 1, foregroundColor, borderColor, borderWidth, borderColor, shadowOffset),
-                                "Subtitle_Italic": (fontItalic, 1, foregroundColor, borderColor, borderWidth, borderColor, shadowOffset),
-                                "Subtitle_Bold": (fontBold, 1, foregroundColor, borderColor, borderWidth, borderColor, shadowOffset)})
-        if reloadScreen:
-            print('[SubsSupportEmbedded] reloading embedded screen')
-            subtitle = self.getCurrentServiceSubtitle()
-            if subtitle:
-                subtitle.disableSubtitles(self.subtitle_window.instance)
-            self.session.deleteDialog(self.subtitle_window)
-            self.subtitle_window = None
-            self.subtitle_window = self.session.instantiateDialog(SubsEmbeddedScreen, self.subsSettings.embedded)
-            self.subtitle_window.hide()
-            self.restartSubtitle(deferRestart)
-
-    def _parseEmbeddedStyles(self, filename):
-        if filename in self.__subStyles:
-            return self.defaultStyles[filename]
-        skin = parse_xml(filename).getroot()
-        for c in skin.findall("subtitles"):
-            scale = ((1, 1), (1, 1))
-            substyles = {}
-            for substyle in c.findall("sub"):
-                get_attr = substyle.attrib.get
-                font = parseFont(get_attr("font"), scale)
-                col = get_attr("foregroundColor")
-                if col:
-                    foregroundColor = parseColor(col)
-                    haveColor = 1
-                else:
-                    foregroundColor = gRGB(0xFFFFFF)
-                    haveColor = 0
-                col = get_attr("borderColor")
-                if col:
-                    borderColor = parseColor(col)
-                else:
-                    borderColor = gRGB(0)
-                borderwidth = get_attr("borderWidth")
-                if borderwidth is None:
-                    # default: use a subtitle border
-                    borderWidth = 3
-                else:
-                    borderWidth = int(borderwidth)
-                col = get_attr("shadowColor")
-                if col:
-                        shadowColor = parseColor(col)
-                else:
-                        shadowColor = gRGB(0)
-                col = get_attr("shadowOffset")
-                if col:
-                    shadowOffset = get_attr("shadowOffset")
-                else:
-                    shadowOffset = "-3,-3"
-                shadowOffset = parsePosition(shadowOffset, scale)
-                substyles[get_attr("name")] = (font, haveColor, foregroundColor, borderColor, borderWidth, shadowColor, shadowOffset)
-                self.__subStyles[filename] = substyle
-            return substyles
-
-    def _loadEmbeddedStyle(self, substyles):
-        from enigma import eSubtitleWidget
-        for faceName in substyles.keys():
-            s = substyles[faceName]
-            face = eSubtitleWidget.__dict__[faceName]
-            font, haveColor, foregroundColor, borderColor, borderWidth, shadowColor, shadowOffset = s[0], s[1], s[2], s[3], s[4], s[5], s[6]
-            try:
-                eSubtitleWidget.setFontStyle(face, font, haveColor, foregroundColor, borderColor, borderWidth)
-            except TypeError:
-                eSubtitleWidget.setFontStyle(face, font, haveColor, foregroundColor, shadowColor, shadowOffset)
-
-    def resetEmbeddedDefaults(self):
-        userSkin = resolveFilename(SCOPE_SKIN, 'skin_user.xml')
-        defaultSkin = resolveFilename(SCOPE_SKIN, 'skin_default.xml')
-        skinSubtitles = resolveFilename(SCOPE_SKIN, 'skin_subtitles.xml')
-        skinPaths = [userSkin, skinSubtitles, defaultSkin]
-        for skinPath in skinPaths:
-            if fileExists(skinPath):
-                styles = self._parseEmbeddedStyles(skinPath)
-                if styles:
-                    print("[SubsEmbeddedSupport] reseting defaults from", skinPath)
-                    self._loadEmbeddedStyle(styles)
-                    break
+            self.enableSubtitle(self.selected_subtitle)
 
     def exitEmbeddedSubs(self):
         self._cancelPendingSubtitle()
         if self.subtitle_window is not None:
             self.session.deleteDialog(self.subtitle_window)
             self.subtitle_window = None
-        if not QuickSubtitlesConfigMenu:
-            self.resetEmbeddedDefaults()
 
 
 class SubsSupport(SubsSupportEmbedded):
@@ -647,7 +513,7 @@ class SubsSupport(SubsSupportEmbedded):
         self.__subsScreen = self.session.instantiateDialog(SubsScreen, self.subsSettings.external)
         self.__subsScreen.hide()
         self.__subsEngine = SubsEngine(self.session, self.subsSettings.engine, self.__subsScreen)
-        self.__subsLoader = SubsLoader(PARSERS, ALL_LANGUAGES_ENCODINGS + ENCODINGS[self.subsSettings.encodingsGroup.getValue()])
+        self.__subsLoader = SubsLoader(PARSERS, self.__getEncodings())
         self.__subsLoader.set_row_parsing(False)
         self.__loaded = False
         self.__working = False
@@ -701,6 +567,9 @@ class SubsSupport(SubsSupportEmbedded):
         if subsPath is not None and self.__autoLoad:
             self.loadSubs(subsPath)
 
+    def __getEncodings(self):
+        return ALL_LANGUAGES_ENCODINGS + ENCODINGS[self.subsSettings.encodingsGroup.value]
+
     def loadSubs(self, subsPath, newService=True):
         """loads subtitles from subsPath
         @param subsPath: path to subtitles (http url supported)
@@ -709,6 +578,7 @@ class SubsSupport(SubsSupportEmbedded):
         @return: False if subtitles wasnt successfully loaded
         """
         self.__working = True
+        self.__loaded = False
         self.__subsPath = None
         self.__syncPending = False
         if self.__defaultPath is not None:
@@ -751,7 +621,9 @@ class SubsSupport(SubsSupportEmbedded):
                     return True
                 else:
                     self.__subsEnc = None
-                    self.__subsPath = None
+        # nothing loaded: also the subtitles shown before are gone
+        self.__subsEngine.pause()
+        self.__subsEngine.setSubsList(None)
         self.__working = False
         return False
 
@@ -905,9 +777,8 @@ class SubsSupport(SubsSupportEmbedded):
 
     def setSubsFps(self, fps):
         if self.__loaded:
-            ret = self.__subsEngine.setSubsFps(fps)
+            self.__subsEngine.setSubsFps(fps)
             self.__storeSync()
-            return ret
 
     def getSubsFps(self):
         if self.__loaded:
@@ -919,7 +790,6 @@ class SubsSupport(SubsSupportEmbedded):
     def subsMenu(self):
         if not self.__working and not (self.__subclassOfScreen and not self.__isServiceSet):
             self.__autoSearch.stop()  # the user chooses now
-            self.__alreadyPausedVideo = False
             self.__pausedVideo = False
             if self.subsSettings.pauseVideoOnSubtitlesMenu.value:
                 print('[SubsSupport] stopVideoOnSubtitlesMenu: True')
@@ -930,7 +800,6 @@ class SubsSupport(SubsSupportEmbedded):
                         self.__pausedVideo = True
                     else:
                         print('[SubsSupport] video is already paused')
-                        self.__alreadyPausedVideo = True
                 else:
                     print('[SubsSupport] not subclass of InfobarSeek')
             self.session.openWithCallback(self.__subsMenuCB, SubsMenu, self,
@@ -948,31 +817,33 @@ class SubsSupport(SubsSupportEmbedded):
         # start trying encodings from beginning of encodings_group list
         if resetEnc:
             self.__subsEnc = None
-        self.__subsLoader.change_encodings(ALL_LANGUAGES_ENCODINGS + ENCODINGS[self.subsSettings.encodingsGroup.getValue()])
+        self.__subsLoader.change_encodings(self.__getEncodings())
         self.__subsEngine.pause()
         # stop subtitles, clean active subtitle,  subtitles list, reset delay
         # if new service -> remove service
         if resetEngine:
             self.__subsEngine.setSubsDelay(0)
             self.__subsEngine.reset()
+            self.__subsEngine.setSubsList(None)  # also stops the translation
             if newService:
                 self.__firstStart = False
         # hide subtitles, reload screen with new settings
         # if  newSubsScreen, remove current subscreen and create new one
-        self.__resetSubsScreen(newSubsScreen)
         self.__subsPath = None
         self.__loaded = False
+        self.__resetSubsScreen(newSubsScreen)
 
     def __resetSubsScreen(self, newSubsScreen=False):
         self.__subsScreen.hide()
         if newSubsScreen:
             self.__subsEngine.setRenderer(None)
             self.session.deleteDialog(self.__subsScreen)
-            self.__subsScreen = self.session.instantiateDialog(self._getSubsScreenCls(), self.subsSettings.external)
+            self.__subsScreen = self.session.instantiateDialog(SubsScreen, self.subsSettings.external)
             self.__subsEngine.setRenderer(self.__subsScreen)
         else:
             self.__subsScreen.reloadSettings()
-        self.__subsScreen.show()
+        if self.__loaded:  # a fixed background would stay visible without subtitles
+            self.__subsScreen.show()
 
     def exitSubs(self):
         """This method should be called at the end of usage of this class"""
@@ -1000,11 +871,14 @@ class SubsSupport(SubsSupportEmbedded):
         print('[SubsSupport] closing subtitleDisplay')
 
     def __subsMenuCB(self, subsPath, subsEmbedded, settingsChanged, changeEncoding,
-                     changedEncodingGroup, changedShadowType, reloadEmbeddedScreen, turnOff, forceReload=False):
-        if self.embeddedEnabled and self.embeddedSupport and not subsEmbedded and not turnOff and not subsPath:
-            print("embedded settings changed")
-            self.resetEmbeddedSubs(reloadEmbeddedScreen, deferRestart=self.__pausedVideo)
-        elif turnOff:
+                     changedEncodingGroup, changedShadowType, turnOff, forceReload=False):
+        if changedEncodingGroup:
+            self.__subsLoader.change_encodings(self.__getEncodings())
+        if settingsChanged or changedShadowType:
+            print('[SubsSupport] reloading SubsScreen')
+            self.__subsEngine.pause()
+            self.__resetSubsScreen(newSubsScreen=changedShadowType)
+        if turnOff:
             print('[SubsSupport] turn off')
             if self.embeddedSupport and self.embeddedEnabled:
                 self.enableSubtitle(None)
@@ -1014,7 +888,6 @@ class SubsSupport(SubsSupportEmbedded):
             print('[SubsSupport] loading embedded subtitles')
             if self.__loaded:
                 self.resetSubs()
-            self.__subsScreen.hide()
             if self.__pausedVideo:
                 # the video is resumed at the end of this callback, switch the track after that
                 self.enableSubtitleDeferred(subsEmbedded)
@@ -1023,46 +896,33 @@ class SubsSupport(SubsSupportEmbedded):
         elif subsPath is not None:
             if self.embeddedEnabled:
                 self.enableSubtitle(None)
-            newScreen = changedShadowType
-            self.__subsScreen.show()
             if self.__subsPath == subsPath:
-                if not settingsChanged and not ((changeEncoding or changedEncodingGroup) or newScreen or forceReload):
-                    print('[SubsSupport] no changes made')
-                elif settingsChanged and not (newScreen or changedEncodingGroup or forceReload):
-                    print('[SubSupport] reloading SubScreen')
+                if changeEncoding or changedEncodingGroup or forceReload:
                     self.__subsEngine.pause()
-                    self.__resetSubsScreen()
-                    self.__subsEngine.resume()
-                else:
-                    self.__subsEngine.pause()
-                    if changedEncodingGroup or (changedShadowType and not changeEncoding) or forceReload:
+                    if changedEncodingGroup or forceReload:
                         self.__subsEnc = None
-                    if changedEncodingGroup:
-                        self.__subsLoader.change_encodings(ALL_LANGUAGES_ENCODINGS + ENCODINGS[self.subsSettings.encodingsGroup.getValue()])
-                    if newScreen:
-                        self.__resetSubsScreen(newSubsScreen=True)
                     self.__subsEngine.reset(position=False)
                     if self.loadSubs(subsPath, newService=False):
                         self.__subsEngine.refresh()
                         if changeEncoding:
                             self.__storeSync(encodingChanged=True)
+                elif settingsChanged or changedShadowType:
+                    self.__subsEngine.resume()
+                else:
+                    print('[SubsSupport] no changes made')
             else:
                 self.pauseSubs()
                 self.__subsEnc = None
-                if changedEncodingGroup:
-                        self.__subsLoader.change_encodings(ALL_LANGUAGES_ENCODINGS + ENCODINGS[self.subsSettings.encodingsGroup.getValue()])
-                if newScreen:
-                    self.__resetSubsScreen(newSubsScreen=True)
                 self.__subsEngine.reset()
-                if self.__loaded:
-                    if self.loadSubs(subsPath, newService=False):
-                        self.__subsEngine.refresh()
-                else:
-                    if self.loadSubs(subsPath, newService=False):
-                        self.__subsEngine.resume()
-        if not self.__alreadyPausedVideo and isinstance(self, InfoBarSeek):
+                if self.loadSubs(subsPath, newService=False):
+                    self.__subsEngine.resume()
+            if self.__loaded:
+                self.__subsScreen.show()
+            else:
+                self.__subsScreen.hide()
+        if self.__pausedVideo:
             print('[SubsSupport] unpausing video')
-            del self.__alreadyPausedVideo
+            self.__pausedVideo = False
             self.setSeekState(InfoBarSeek.SEEK_STATE_PLAY)
 
     def __processSubs(self, subsPath, subsEnc, preferredEnc=None):
@@ -1149,19 +1009,14 @@ class SubsSupport(SubsSupportEmbedded):
         self.__isServiceSet = False
 
     def __seekableStatusChanged(self):
-        if hasattr(self, 'seekstate'):
-            if self.seekstate == self.SEEK_STATE_PLAY:
-                self.pauseSubs()
-            elif self.seekstate == self.SEEK_STATE_PAUSE:
-                self.resumeSubs()
-            elif self.seekstate == self.SEEK_STATE_EOF:
-                self.resetSubs(True)
+        # the engine follows the position of the video, also when it is paused
+        if hasattr(self, 'seekstate') and self.seekstate == self.SEEK_STATE_EOF:
+            self.resetSubs(True)
 
 ########### Methods which extends InfobarSeek seek methods
 
     def doSeekRelative(self, pts):
         if self.__loaded:
-            # self.__subsEngine.preSeek(pts)
             super().doSeekRelative(pts)
             self.playAfterSeek()
         else:
@@ -1192,22 +1047,8 @@ class SubsEmbeddedScreen(Screen):
     </subtitles>
     """
 
-    def __init__(self, session, embeddedSettings):
-        desktop = getDesktop(0)
-        size = desktop.size()
-        vSizeOrig = size.height()
-        hSizeOrig = size.width()
-        if QuickSubtitlesConfigMenu:
-            vPosition = 0
-            vSize = vSizeOrig
-        else:
-            vPositionPercent = int(embeddedSettings.position.value)
-            fontSize = int(getEmbeddedFontSizeCfg(embeddedSettings.font.size).value)
-            vSize = fontSize * 4 + 10
-            vPosition = int(vPositionPercent * float((vSizeOrig - vSize) / 100))
-            vPosition = vPosition if vPosition > 0 else 0
-            vSize = vSizeOrig - vPosition
-        self.skin = """<screen position="0,%s" size="%s,%s" zPosition="-1" backgroundColor="transparent" flags="wfNoBorder" />""" % (vPosition, hSizeOrig, vSize)
+    def __init__(self, session):
+        self.skin = """<screen position="0,0" size="%d,%d" zPosition="-1" backgroundColor="transparent" flags="wfNoBorder" />""" % getDesktopSize()
         Screen.__init__(self, session)
 
 
@@ -1224,8 +1065,7 @@ class SubtitlesWidget(GUIComponent):
         self.boundYOffset = boundYOffset
         self.font = (gFont("Regular", fontSize), fontSize)
         self.positionPercent = positionPercent
-        desktopSize = getDesktop(0).size()
-        self.desktopSize = (desktopSize.width(), desktopSize.height())
+        self.desktopSize = getDesktopSize()
         self.boundSize = boundSize or (self.desktopSize[0], self.calcWidgetHeight())
 
     def GUIcreate(self, parent):
@@ -1234,7 +1074,6 @@ class SubtitlesWidget(GUIComponent):
         self.postWidgetCreate()
 
     def GUIdelete(self):
-        self.preWidgetRemove()
         self.instance = None
         self.instance2 = None
 
@@ -1242,18 +1081,16 @@ class SubtitlesWidget(GUIComponent):
         self.instance2.hide()
         self.update()
 
-    def preWidgetRemove(self):
-        pass
-
     def calcWidgetYPosition(self):
-        return int((self.desktopSize[1] - self.calcWidgetHeight() - self.boundYOffset) / float(100) * self.positionPercent) + 40
+        bottom = self.desktopSize[1] - self.calcWidgetHeight()
+        return min(int((bottom - self.boundYOffset) / 100 * self.positionPercent) + 40, bottom)  # never below the screen
 
     def calcWidgetHeight(self):
         heightFactor = self.bgHeight if self.bgType in ("static", "fixed") else 4
         return int(heightFactor * self.font[1] + 15)
 
     def update(self):
-        ds = self.desktopSize
+        ds = self.desktopSize = getDesktopSize()  # changes with the resolution of the skin
         bs = self.boundSize = (self.desktopSize[0], self.calcWidgetHeight())
         self.instance2.resize(eSize(int(ds[0]), int(bs[1])))
         self.instance2.move(ePoint(0, int(self.calcWidgetYPosition())))
@@ -1394,11 +1231,10 @@ class SubsScreen(Screen):
         self.externalSettings = externalSettings
         self.font = self.getFonts(externalSettings.font)
         self.selectedFont = "regular"
-        self.currentColor = externalSettings.font.regular.color.value
         self.skin = """
             <screen position="0,0" size="%d,%d" zPosition="-1" backgroundColor="transparent" flags="wfNoBorder">
                     <widget name="subtitles" />
-            </screen>""" % (getDesktop(0).size().width(), getDesktop(0).size().height())
+            </screen>""" % getDesktopSize()
 
         Screen.__init__(self, session)
         self.stand_alone = True
@@ -1444,15 +1280,14 @@ class SubsScreen(Screen):
             self["subtitles"].setFixedBackgroundHeight(height)
 
     def setColor(self, color):
-        self.currentColor = color
-        color = "#" + color
-        self["subtitles"].setForegroundColor(color)
+        self["subtitles"].setForegroundColor("#" + color)
 
     def setPosition(self, position):
         self["subtitles"].setPosition(position)
 
     def setFonts(self, font):
         self.font = font
+        self.selectedFont = "regular"
         self['subtitles'].setFont(self.font['regular']['gfont'])
 
     def reloadSettings(self):
@@ -1536,14 +1371,14 @@ class SubsEngine:
         self.onSubsFpsChanged = []
         self.subsDelay = 0
         self.onSubsDelayChanged = []
-        self.playerDelay = 0
+        self.playerDelay = 0  # of the settings
+        self.hostDelay = 0  # of the player using the class
         self.syncDelay = 300
         self.hideInterval = 200 * 90
         self.__seek = None
         self.__pts = None
         self.__ptsDelay = None
         self.__callbackPts = None
-        self.preDoPlay = [self.updateSubPosition]
         self.refreshTimer = eTimer()
         self.refreshTimer_conn = eConnectCallback(self.refreshTimer.timeout, self.play)
         self.refreshTimerDelay = 1000
@@ -1555,7 +1390,6 @@ class SubsEngine:
         self.getPlayPtsTimer = eTimer()
         self.getPlayPtsTimer_conn_array = []
         self.getPlayPtsTimer_conn_array.append(eConnectCallback(self.getPlayPtsTimer.timeout, self.getPts))
-        self.getPlayPtsTimer_conn_array.append(eConnectCallback(self.getPlayPtsTimer.timeout, self.validPts))
         self.getPlayPtsTimer_conn_array.append(eConnectCallback(self.getPlayPtsTimer.timeout, self.callbackPts))
         self.getPlayPtsTimerDelay = 200
         self.resume = self.play
@@ -1577,18 +1411,16 @@ class SubsEngine:
         def refreshTimerDelay(configElement):
             self.refreshTimerDelay = int(configElement.value)
 
-        self.engineSettings.expert.hideDelay.addNotifier(hideInterval)
-        self.engineSettings.expert.playerDelay.addNotifier(playerDelay)
-        self.engineSettings.expert.syncDelay.addNotifier(syncDelay)
-        self.engineSettings.expert.ptsDelayCheck.addNotifier(getPlayPtsTimerDelay)
-        self.engineSettings.expert.refreshDelay.addNotifier(refreshTimerDelay)
+        expert = self.engineSettings.expert
+        self.notifiers = ((expert.hideDelay, hideInterval), (expert.playerDelay, playerDelay), (expert.syncDelay, syncDelay),
+                          (expert.ptsDelayCheck, getPlayPtsTimerDelay), (expert.refreshDelay, refreshTimerDelay))
+        for element, notifier in self.notifiers:
+            element.addNotifier(notifier)
 
     def removeNotifiers(self):
-        del self.engineSettings.expert.hideDelay.notifiers[:]
-        del self.engineSettings.expert.playerDelay.notifiers[:]
-        del self.engineSettings.expert.syncDelay.notifiers[:]
-        del self.engineSettings.expert.ptsDelayCheck.notifiers[:]
-        del self.engineSettings.expert.refreshDelay.notifiers[:]
+        for element, notifier in self.notifiers:
+            element.removeNotifier(notifier)
+        self.notifiers = ()
 
     def getPlayPts(self, callback, delay=None):
         self.getPlayPtsTimer.stop()
@@ -1609,15 +1441,13 @@ class SubsEngine:
         try:
             r = self.__seek.getPlayPosition()
         except Exception:
+            self.__seek = None  # get a new one the next time
             return
 
         if r[0]:
             self.__pts = None
         else:
-            self.__pts = int(r[1]) + self.playerDelay
-
-    def validPts(self):
-        pass
+            self.__pts = int(r[1]) + self.playerDelay + self.hostDelay
 
     def callbackPts(self):
         if self.__pts is not None:
@@ -1631,6 +1461,7 @@ class SubsEngine:
 
     def setSubsList(self, subslist):
         self.subsList = subslist
+        self.position = min(self.position, max(len(subslist or ()) - 1, 0))  # the new list may be shorter
         if hasattr(self.renderer, "prefetchTranslation"):
             self.renderer.prefetchTranslation(subslist)
 
@@ -1640,9 +1471,7 @@ class SubsEngine:
             renderer.prefetchTranslation(self.subsList)
 
     def setPlayerDelay(self, playerDelay):
-        self.pause()
-        self.playerDelay = playerDelay * 90
-        self.resume()
+        self.hostDelay = playerDelay * 90
 
     def setSubsFps(self, subsFps):
         print("[SubsEngine] setSubsFps - setting fps to %s" % str(subsFps))
@@ -1671,7 +1500,7 @@ class SubsEngine:
         self.resume()
 
     def getSubsDelay(self):
-        return self.subsDelay / 90
+        return self.subsDelay // 90
 
     def getSubsFpsRatio(self):
         return self.subsFpsRatio
@@ -1686,9 +1515,6 @@ class SubsEngine:
         for f in self.onSubsDelayChanged:
             f(self.getSubsDelay())
 
-    def getSubsPosition(self):
-        return self.position
-
     def setSubsDelayToNextSubtitle(self):
         def setDelay():
             if not self.renderer.subShown:
@@ -1700,6 +1526,7 @@ class SubsEngine:
                 toSub = self.subsList[self.position + 1]
             else:
                 print('[SubsEngine] setDelayToNextSubtitle - we are on last subtitle')
+                self.resume()
                 return
             toSubDelay = (self.__pts - (toSub['start'] * self.subsFpsRatio)) / 90
             self.setSubsDelay(toSubDelay)
@@ -1712,12 +1539,13 @@ class SubsEngine:
             if not self.renderer.subShown:
                 print('[SubsEngine] setDelayToPrevSubtitle - skipping to start of current sub')
                 # position is incremented right after subtitle is hidden so we have to go one back
-                toSub = self.subsList[self.position - 1]
+                toSub = self.subsList[max(self.position - 1, 0)]
             elif self.renderer.subShown and self.position != 0:
                 print('[SubsEngine] setDelayToPrevSubtitle - prev pos: %d of %d' % (self.position - 1, len(self.subsList)))
                 toSub = self.subsList[self.position - 1]
             else:
                 print('[SubsEngine] setDelayToPrevSubtitle - we are on first subtitle')
+                self.resume()
                 return
             toSubDelay = (self.__pts - (toSub['start'] * self.subsFpsRatio)) / 90
             self.setSubsDelay(toSubDelay)
@@ -1749,7 +1577,8 @@ class SubsEngine:
     def play(self):
         self.stopTimers()
         self.hideSub()
-        self.getPlayPts(self.prePlay)
+        if self.subsList:
+            self.getPlayPts(self.prePlay)
 
     def sync(self):
         self._oldPts = None
@@ -1777,8 +1606,7 @@ class SubsEngine:
         self.getPlayPts(checkPts, self.syncDelay)
 
     def prePlay(self):
-        for f in self.preDoPlay:
-            f()
+        self.updateSubPosition()
         self.doPlay()
 
     def doPlay(self):
@@ -1791,19 +1619,20 @@ class SubsEngine:
             self.getPlayPts(self.doWait)
 
     def doWait(self):
-        subStartPts = int(self.sub['start'] * self.subsFpsRatio) + self.subsDelay
+        subStartPts = self.getStartPts(self.position)
         if self.__pts < subStartPts:
             diffPts = subStartPts - self.__pts
             diffMs = diffPts / 90
-            if diffMs > 50:
-                self.getPlayPts(self.doWait, diffMs)
+            if self.position > 0 and self.getEndPts(self.position - 1) - self.__pts > 2000 * 90:  # the video was wound back
+                self.updateSubPosition()
+                self.doPlay()
+            elif diffMs > 50:
+                self.getPlayPts(self.doWait, min(diffMs, 2000))  # check again, the video may be paused or wound
             else:
                 print('[SubsEngine] sub shown sooner by %dms' % diffMs)
                 self.renderSub()
         else:
-            subsEndPts = (self.sub['end'] * self.subsFpsRatio) + self.subsDelay
-            if subsEndPts - self.__pts < 0:
-                #print('[SubsEngine] sub should be already shown - %dms, skipping...'%((subsEndPts - self.__pts)/90))
+            if self.getEndPts(self.position) < self.__pts:
                 self.getPlayPts(self.skipSubs, 100)
             else:
                 print('[SubsEngine] sub shown later by %dms' % ((self.__pts - subStartPts) / 90))
@@ -1817,14 +1646,19 @@ class SubsEngine:
         self.doPlay()
 
     def renderSub(self):
-        duration = int(self.sub['duration'] * self.subsFpsRatio)
+        # a subtitle shown late still ends in time
+        duration = min(self.sub['duration'] * self.subsFpsRatio, (self.getEndPts(self.position) - self.__pts) / 90)
         self.renderer.setSubtitle(self.sub)
-        self.hideTimer.start(duration, True)
+        self.hideTimer.start(max(int(duration), 1), True)
+
+    def getStartPts(self, position):
+        return self.subsList[position]['start'] * self.subsFpsRatio + self.subsDelay
+
+    def getEndPts(self, position):
+        return self.subsList[position]['end'] * self.subsFpsRatio + self.subsDelay
 
     def checkHideSub(self):
-        if self.subsList[-1] == self.sub:
-            self.hideSub()
-        elif (self.subsList[self.position]['end'] * self.subsFpsRatio) + self.hideInterval < (self.subsList[self.position + 1]['start'] * self.subsFpsRatio):
+        if self.position >= len(self.subsList) - 1 or self.getEndPts(self.position) + self.hideInterval < self.getStartPts(self.position + 1):
             self.hideSub()
 
     def hideSub(self):
@@ -1836,37 +1670,21 @@ class SubsEngine:
     def updateSubPosition(self):
         playPts = self.__pts
         print('[SubsEngine] pre-update sub position:', self.position)
-        subStartPts = (self.subsList[self.position]['start'] * self.subsFpsRatio) + self.subsDelay
-        subStartEndPts = (self.subsList[self.position]['end'] * self.subsFpsRatio) + self.subsDelay
-        # seek backwards
-        if subStartPts > playPts:
-            subPrevEndPts = (self.subsList[self.position - 1]['end'] * self.subsFpsRatio) + self.subsDelay
-            while self.position > 0 and subPrevEndPts > playPts:
+        if self.getStartPts(self.position) > playPts:  # seek backwards
+            while self.position > 0 and self.getEndPts(self.position - 1) > playPts:
                 self.position -= 1
-                subPrevEndPts = (self.subsList[self.position - 1]['end'] * self.subsFpsRatio) + self.subsDelay
-        # seek forward
-        elif subStartPts < playPts and subStartEndPts < playPts:
-            while self.position < len(self.subsList) - 1 and subStartPts < playPts and subStartEndPts < playPts:
+        else:  # seek forward
+            while self.position < len(self.subsList) - 1 and self.getEndPts(self.position) < playPts:
                 self.position += 1
-                subStartPts = (self.subsList[self.position]['start'] * self.subsFpsRatio) + self.subsDelay
-                subStartEndPts = (self.subsList[self.position]['end'] * self.subsFpsRatio) + self.subsDelay
         print('[SubsEngine] post-update sub position:', self.position)
 
-    def showDialog(self):
-        self.renderer.show()
-
-    def hideSubtitlesDialog(self):
-        self.renderer.hide()
-
     def stopTimers(self):
-        if self.refreshTimer is not None:
-            self.refreshTimer.stop()
-        if self.getPlayPtsTimer is not None:
-            self.getPlayPtsTimer.stop()
-        if self.hideTimer is not None:
-            self.hideTimer.stop()
+        self.refreshTimer.stop()
+        self.getPlayPtsTimer.stop()
+        self.hideTimer.stop()
 
     def exit(self):
+        self.stopTimers()
         del self.hideTimer_conn_array[:]
         del self.hideTimer
         del self.refreshTimer_conn
@@ -1888,7 +1706,7 @@ class PanelList(MenuList):
 
 def PanelListEntry(name, mode):
     res = [(name, mode)]
-    res.append(MultiContentEntryText(pos=scaled(5, 5), size=scaled(330, 25), font=0, flags=RT_VALIGN_CENTER, text=name))
+    res.append(MultiContentEntryText(pos=scaled(5, 5), size=scaled(485, 25), font=0, flags=RT_VALIGN_CENTER, text=name))
     return res
 
 
@@ -1897,6 +1715,36 @@ def PanelColorListEntry(name, value, colorName, colorValue, sizePanelX):
     res.append(MultiContentEntryText(pos=scaled(0, 5), size=scaled(sizePanelX, 30), font=1, flags=RT_HALIGN_LEFT, text=name, color=colorName))
     res.append(MultiContentEntryText(pos=scaled(0, 5), size=scaled(sizePanelX, 30), font=1, flags=RT_HALIGN_RIGHT, text=value, color=colorValue))
     return res
+
+
+def openSubsSearch(session, subsSettings, videoPath, titleList, callback):
+    """Opens the subtitles search, callback gets the path of the downloaded subtitles (None without)."""
+    seeker = E2SubsSeeker(session, subsSettings, debug=True)
+
+    def openSearch(callbackResult=None):
+        if subsSettings.openParamsDialogOnSearch.value:
+            session.openWithCallback(paramsConfirmed, SubsSearchParamsMenu, seeker, subsSettings, titleList, enabledList=False)
+        else:
+            session.openWithCallback(callback, SubsSearch, seeker, subsSettings, videoPath, titleList)
+
+    def paramsConfirmed(confirmed=None):
+        if confirmed:
+            session.openWithCallback(callback, SubsSearch, seeker, subsSettings, videoPath, titleList, resetSearchParams=False)
+
+    def messageAnswered(showAgain):
+        if not showAgain:
+            subsSettings.showProvidersErrorMessage.value = False
+            subsSettings.showProvidersErrorMessage.save()
+        openSearch()
+
+    if seeker.providers_error and subsSettings.showProvidersErrorMessage.value:
+        msg = _("Some subtitles providers are not working") + ".\n"
+        msg += _("For more details please check search settings") + "."
+        msg += "\n\n"
+        msg += _("Do you want to show this message again?")
+        session.openWithCallback(messageAnswered, MessageBox, msg, type=MessageBox.TYPE_YESNO)
+    else:
+        openSearch()
 
 
 class SubsMenu(Screen):
@@ -1925,16 +1773,14 @@ class SubsMenu(Screen):
         self.changedEncodingGroup = False
         self.changedShadowType = False
         self.changedSettings = False
-        self.reloadEmbeddedScreen = False
         self.turnOff = False
         self.forceReload = False
 
-        self["title_label"] = Label(_("Currently choosed subtitles"))
+        self["title_label"] = Label(_("Currently chosen subtitles"))
         self["subfile_label"] = Label("")
         self["subfile_list"] = PanelList([], 25)
         self["menu_list"] = PanelList([], 28)
         self["copyright"] = Label("")
-        # self["copyright"] = Label("created by %s <%s>"%(__author__,__email__))
         self["actions"] = ActionMap(["SetupActions"],
             {
                 "ok": self.ok,
@@ -1991,15 +1837,8 @@ class SubsMenu(Screen):
             self["subfile_label"].setText(os.path.split(self.subfile)[1])
             self["subfile_label"].instance.setForegroundColor(parseColor("#DAA520"))
 
-            if self.newSelection:
-                pass
-                # subInfo.append(PanelColorListEntry(_("State:"),_("not loaded"), 0xDAA520, 0xffff00, 300))
-            elif self.encoding and not self.newSelection:
-                # subInfo.append(PanelColorListEntry(_("State:"),_("loaded"), 0xDAA520, 0x00ff00, 300))
-                subInfo.append(PanelColorListEntry(_("Encoding:"), self.encoding, 0xDAA520, 0xffffff, 300))
-            elif not self.encoding and not self.newSelection:
-                # subInfo.append(PanelColorListEntry(_("State:"),_("not loaded"), 0xDAA520, 0xffff00, 300))
-                subInfo.append(PanelColorListEntry(_("Encoding:"), _("cannot decode"), 0xDAA520, 0xffffff, 300))
+            if not self.newSelection:
+                subInfo.append(PanelColorListEntry(_("Encoding:"), self.encoding or _("cannot decode"), 0xDAA520, 0xffffff, 300))
         else:
             self["subfile_label"].setText(_("None"))
             self["subfile_label"].instance.setForegroundColor(parseColor("#DAA520"))
@@ -2017,14 +1856,11 @@ class SubsMenu(Screen):
                 if os.path.isfile(cleanup.backupPath(self.subfile)):
                     self.menu.append((_('Restore original subtitles'), 'restore'))
             self.menu.append((_('Subtitles settings'), 'settings'))
-        if self.embeddedEnabled and QuickSubtitlesConfigMenu:
-            self.menu.append((_('Subtitles settings (embedded)'), 'settings_embedded_pli'))
-        if self.embeddedEnabled and not QuickSubtitlesConfigMenu:
+        else:
             self.menu.append((_('Subtitles settings (embedded)'), 'settings_embedded'))
         if self.subfile is not None or self.embeddedEnabled:
             self.menu.append((_('Turn off subtitles'), 'subsoff'))
-        list = [PanelListEntry(x, y) for x, y in self.menu]
-        self["menu_list"].setList(list)
+        self["menu_list"].setList([PanelListEntry(x, y) for x, y in self.menu])
 
     def ok(self):
         mode = self["menu_list"].getCurrent()[0][1]
@@ -2035,8 +1871,6 @@ class SubsMenu(Screen):
         elif mode == 'settings':
             self.session.openWithCallback(self.subsSetupCB, SubsSetupMainMisc, self.infobar.subsSettings)
         elif mode == 'settings_embedded':
-            self.session.openWithCallback(self.subsSetupEmbeddedCB, SubsSetupEmbedded, self.infobar.subsSettings.embedded)
-        elif mode == 'settings_embedded_pli':
             self.session.open(QuickSubtitlesConfigMenu, self.infobar)
         elif mode == 'encoding':
             self.changeEncoding = True
@@ -2047,8 +1881,7 @@ class SubsMenu(Screen):
             self.session.openWithCallback(self.restoreCB, MessageBox, _("Restore the original subtitles from the backup?"), MessageBox.TYPE_YESNO)
         elif mode == 'subsoff':
             self.turnOff = True
-            if self.subfile is not None:
-                self.subfile = None
+            self.subfile = None
             self.cancel()
 
     def getSearchTitleList(self, sName, sPath):
@@ -2060,58 +1893,18 @@ class SubsMenu(Screen):
             dirnameFix = dirname.replace('.', ' ').replace('_', ' ').replace('-', ' ')
             filename = os.path.splitext(os.path.basename(sPath))[0]
             filenameFix = filename.replace('.', ' ').replace('_', ' ').replace('-', ' ')
-            if filename not in searchTitles:
-                searchTitles.append(filename)
-            if filenameFix not in searchTitles:
-                searchTitles.append(filenameFix)
-            if dirname not in searchTitles:
-                searchTitles.append(dirname)
-            if dirnameFix not in searchTitles:
-                searchTitles.append(dirnameFix)
-        return searchTitles
+            searchTitles += [filename, filenameFix, dirname, dirnameFix]
+        return list(dict.fromkeys(searchTitles))
 
     def searchSubs(self):
-        def checkDownloadedSubsSelection(downloadedSubtitle=None):
-            if downloadedSubtitle:
-                self.subsChooserCB(downloadedSubtitle, False, True)
+        def subtitlesDownloaded(subsPath=None):
+            if subsPath:
+                self.subsChooserCB(subsPath, False, True)
 
-        def paramsDialogCB(callback=None):
-            if callback:
-                self.session.openWithCallback(checkDownloadedSubsSelection, SubsSearch, seeker, subsSettings.search, sPath, titleList, resetSearchParams=False)
-
-        def showProvidersErrorCB(callback):
-            if not callback:
-                subsSettings.search.showProvidersErrorMessage.value = False
-            if subsSettings.search.openParamsDialogOnSearch.value:
-                self.session.openWithCallback(paramsDialogCB, SubsSearchParamsMenu, seeker, subsSettings.search, titleList, enabledList=False)
-            else:
-                self.session.openWithCallback(checkDownloadedSubsSelection, SubsSearch, seeker, subsSettings.search, sPath, titleList)
-
-        if self.searchSupport:
-            ref = self.session.nav.getCurrentlyPlayingServiceReference()
-            try:
-                sPath = ref.getPath()
-            except Exception:
-                sPath = None
-            try:
-                sName = ref.getName()
-            except Exception:
-                sName = None
-            titleList = self.getSearchTitleList(sName, sPath)
-            subsSettings = self.infobar.subsSettings
-            seeker = E2SubsSeeker(self.session, subsSettings.search, debug=True)
-
-            if seeker.providers_error and subsSettings.search.showProvidersErrorMessage.value:
-                msg = _("Some subtitles providers are not working") + ".\n"
-                msg += _("For more details please check search settings") + "."
-                msg += "\n\n"
-                msg += _("Do you want to show this message again?")
-                self.session.openWithCallback(showProvidersErrorCB, MessageBox, msg, type=MessageBox.TYPE_YESNO)
-
-            elif subsSettings.search.openParamsDialogOnSearch.value:
-                self.session.openWithCallback(paramsDialogCB, SubsSearchParamsMenu, seeker, subsSettings.search, titleList, enabledList=False)
-            else:
-                self.session.openWithCallback(checkDownloadedSubsSelection, SubsSearch, seeker, subsSettings.search, sPath, titleList)
+        ref = self.session.nav.getCurrentlyPlayingServiceReference()
+        sPath = ref and ref.getPath() or None
+        sName = ref and ref.getName() or None
+        openSubsSearch(self.session, self.infobar.subsSettings.search, sPath, self.getSearchTitleList(sName, sPath), subtitlesDownloaded)
 
     def subsChooserCB(self, subfile=None, embeddedSubtitle=None, forceReload=False):
         if subfile is not None and self.subfile != subfile:
@@ -2126,7 +1919,6 @@ class SubsMenu(Screen):
         elif embeddedSubtitle and embeddedSubtitle != self.infobar.selected_subtitle:
             self.embeddedSubtitle = embeddedSubtitle
             self.cancel()
-        # self.initGUI()
 
     def cleanupCB(self, subsPath=None):
         if subsPath:
@@ -2143,16 +1935,14 @@ class SubsMenu(Screen):
 
     def subsSetupCB(self, changedSettings=False, changedEncodingGroup=False,
                     changedShadowType=False):
-        self.changedSettings = changedSettings
-        self.changedEncodingGroup = changedEncodingGroup
-        self.changedShadowType = changedShadowType
-
-    def subsSetupEmbeddedCB(self, reloadEmbeddedScreen=False):
-        self.reloadEmbeddedScreen = reloadEmbeddedScreen
+        # the settings may be opened several times
+        self.changedSettings = self.changedSettings or changedSettings
+        self.changedEncodingGroup = self.changedEncodingGroup or changedEncodingGroup
+        self.changedShadowType = self.changedShadowType or changedShadowType
 
     def cancel(self):
         self.close(self.subfile, self.embeddedSubtitle, self.changedSettings, self.changeEncoding,
-                   self.changedEncodingGroup, self.changedShadowType, self.reloadEmbeddedScreen, self.turnOff, self.forceReload)
+                   self.changedEncodingGroup, self.changedShadowType, self.turnOff, self.forceReload)
 
 
 class SubsCleanup(BaseMenuScreen):
@@ -2223,8 +2013,6 @@ class SubsCleanup(BaseMenuScreen):
                  _("Overlapping times fixed: %d") % stats['overlaps']]
         message = _("Subtitles cleaned up and saved as\n%s") % os.path.basename(outPath) + "\n\n" + "\n".join(lines)
         self.session.openWithCallback(lambda *args: self.close(outPath), MessageBox, message, MessageBox.TYPE_INFO)
-
-# rework
 
 
 class SubsSetupExternal(BaseMenuScreen):
@@ -2303,7 +2091,7 @@ class SubsSetupMainMisc(BaseMenuScreen):
         configList.append(getConfigListEntry(_("Pause video on opening subtitles menu"), self.subsSettings.pauseVideoOnSubtitlesMenu))
         configList.extend(SubsSetupExternal.getConfigList(self.subsSettings.external))
         configList.append(getConfigListEntry(_("Encoding"), self.subsSettings.encodingsGroup))
-        configList.append(getConfigListEntry(_("Settings TMDB data Path"), self.subsSettings.settingsTMDBDataPath))
+        configList.append(getConfigListEntry(_("TMDB data path"), self.subsSettings.settingsTMDBDataPath))
         configList.append(getConfigListEntry(_("Show expert settings"), self.showExpertSettings))
         if self.showExpertSettings.value:
             engineSettings = self.subsSettings.engine
@@ -2327,64 +2115,13 @@ class SubsSetupMainMisc(BaseMenuScreen):
         self.close(True, changedEncodingGroup, changedShadowType)
 
 
-class SubsSetupEmbedded(BaseMenuScreen):
-
-    @staticmethod
-    def initConfig(configsubsection):
-        configsubsection.position = ConfigSelection(default="94", choices=positionChoiceList)
-        configsubsection.font = ConfigSubsection()
-        configsubsection.font.regular = ConfigSubsection()
-        configsubsection.font.regular.type = ConfigSelection(default=getDefaultFont("regular"), choices=fontChoiceList)
-        configsubsection.font.italic = ConfigSubsection()
-        configsubsection.font.italic.type = ConfigSelection(default=getDefaultFont("italic"), choices=fontChoiceList)
-        configsubsection.font.bold = ConfigSubsection()
-        configsubsection.font.bold.type = ConfigSelection(default=getDefaultFont("bold"), choices=fontChoiceList)
-        configsubsection.font.size = ConfigSelection(default="34", choices=fontSizeChoiceList)
-        configsubsection.color = ConfigSelection(default="ffffff", choices=colorChoiceList)
-        configsubsection.shadow = ConfigSubsection()
-        configsubsection.shadow.size = ConfigSelection(default="3", choices=shadowSizeChoiceList)
-        configsubsection.shadow.color = ConfigSelection(default="000000", choices=colorChoiceList)
-        configsubsection.shadow.xOffset = ConfigSelection(default="-3", choices=shadowOffsetChoiceList)
-        configsubsection.shadow.yOffset = ConfigSelection(default="-3", choices=shadowOffsetChoiceList)
-
-    @staticmethod
-    def getConfigList(embeddedSettings):
-        fontSizeCfg = getEmbeddedFontSizeCfg(embeddedSettings.font.size)
-        configList = []
-        configList.append(getConfigListEntry(_("Font type (Regular)"), embeddedSettings.font.regular.type))
-        configList.append(getConfigListEntry(_("Font type (Italic)"), embeddedSettings.font.italic.type))
-        configList.append(getConfigListEntry(_("Font type (Bold)"), embeddedSettings.font.bold.type))
-        configList.append(getConfigListEntry(_("Font size"), fontSizeCfg))
-        configList.append(getConfigListEntry(_("Position"), embeddedSettings.position))
-        configList.append(getConfigListEntry(_("Color"), embeddedSettings.color))
-        configList.append(getConfigListEntry(_("Shadow X-offset"), embeddedSettings.shadow.xOffset))
-        configList.append(getConfigListEntry(_("Shadow Y-offset"), embeddedSettings.shadow.yOffset))
-        return configList
-
-    def __init__(self, session, embeddedSettings):
-        BaseMenuScreen.__init__(self, session, _("Embedded subtitles settings"))
-        self.embeddedSettings = embeddedSettings
-
-    def buildMenu(self):
-        self["config"].setList(self.getConfigList(self.embeddedSettings))
-
-    def keySave(self):
-        reloadEmbeddedScreen = (self.embeddedSettings.position.isChanged() or
-            getEmbeddedFontSizeCfg(self.embeddedSettings.font.size).isChanged())
-        for x in self["config"].list:
-            x[1].save()
-        configfile.save()
-        self.close(reloadEmbeddedScreen)
-
-
 def downloadMovieImages(details, title, releaseYear, imagesPath):
-    """Downloads poster, logo, backdrop and 4 cast pictures of a movie, returns a DeferredList."""
+    """Downloads poster, logo and 4 cast pictures of a movie, returns a DeferredList."""
     folder = os.path.join(imagesPath, "%s_%s" % (title, releaseYear))
     castFolder = os.path.join(folder, "cast")
     os.makedirs(castFolder, exist_ok=True)
     poster = (details.get('additional_poster_urls') or [details.get('poster_url')])[0]
-    files = [(poster, "poster.jpg"), ((details.get('logo_urls') or [None])[0], "logo.png"),
-             ((details.get('backdrop_urls') or [None])[0], "backdrop.jpg")]
+    files = [(poster, "poster.jpg"), ((details.get('logo_urls') or [None])[0], "logo.png")]
     files += [(actor.get('profile_url'), os.path.join("cast", "cast_%d.jpg" % (i + 1))) for i, actor in enumerate(details.get('cast', [])[:4])]
     downloads = [downloadPage(url, os.path.join(folder, name)).addErrback(lambda failure, url=url: print("[TMDB] %s: %s" % (url, failure.getErrorMessage())))
                  for url, name in files if url]
@@ -2429,17 +2166,14 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
         self.movies = []
         self.currentSearch = eventList[0] if eventList else ""
 
-        # Access the TMDB path directly from the main config
-        from Components.config import config
-        TMDBbackup_path = config.plugins.subtitlesSupport.settingsTMDBDataPath.value
-        self.detailsPath = os.path.join(TMDBbackup_path, "details")
-        self.imagesPath = os.path.join(TMDBbackup_path, "images")
+        dataPath = config.plugins.subtitlesSupport.settingsTMDBDataPath.value
+        self.detailsPath = os.path.join(dataPath, "details")
+        self.imagesPath = os.path.join(dataPath, "images")
         self.tmpPosterPath = "/var/volatile/tmp/subssupport_tmdb/"
 
         # Create directories if they don't exist
         for path in [self.detailsPath, self.imagesPath, self.tmpPosterPath]:
-            if not os.path.exists(path):
-                os.makedirs(path)
+            os.makedirs(path, exist_ok=True)
 
         self["list"] = List([])
         self["key_red"] = Label(_("Close"))
@@ -2465,15 +2199,21 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
         self.posterUpdateTimer.callback.append(self.updateMovieListDelayed)
         self.posterUpdateTimerRunning = False
         self.posterUpdateQueue = []
+        self.requests = []
         self.onClose.append(self.posterUpdateTimer.stop)
+        self.onClose.append(self.cancelRequests)
+
+    def cancelRequests(self):
+        for d in self.requests[:]:  # finished() removes them
+            d.cancel()
 
     def watch(self, d, callback, errback):
         # the callbacks only run while the screen is open
-        self.onClose.append(d.cancel)
+        requests = self.requests
+        requests.append(d)
 
         def finished(result):
-            if d.cancel in self.onClose:
-                self.onClose.remove(d.cancel)
+            requests.remove(d)
             return result
         d.addBoth(finished)
         d.addCallbacks(callback, lambda failure: failure.check(CancelledError) or errback(failure))
@@ -2526,7 +2266,6 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
             poster_path = os.path.join(self.tmpPosterPath, f"poster_{idx}.jpg")
             poster_pixmap = None
             if os.path.exists(poster_path):
-                from Tools.LoadPixmap import LoadPixmap
                 try:
                     poster_pixmap = LoadPixmap(poster_path)
                 except Exception:
@@ -2548,7 +2287,6 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
             if idx < len(current_list):
                 poster_path = os.path.join(self.tmpPosterPath, f"poster_{idx}.jpg")
                 if os.path.exists(poster_path):
-                    from Tools.LoadPixmap import LoadPixmap
                     try:
                         poster_pixmap = LoadPixmap(poster_path)
                         # Update just this item
@@ -2592,19 +2330,11 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
 
     def get_movie_year(self, movie):
         """Extract year from movie data"""
-        # Try to get year from release_date
         release_date = movie.get('release_date', '')
         if release_date:
             year_match = re.search(r'(\d{4})', release_date)
             if year_match:
                 return year_match.group(1)
-
-        # Try to get year from the search result
-        release_date_orig = movie.get('release_date', '')
-        if release_date_orig:
-            year_match_orig = re.search(r'(\d{4})', release_date_orig)
-            if year_match_orig:
-                return year_match_orig.group(1)
 
         return 'unknown_year'
 
@@ -2620,37 +2350,27 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                 json.dump(merged_info, f, indent=2, ensure_ascii=False)
         return merged_info
 
+    def getSelectedMovie(self):
+        """(movie, year, title for file names, path of its details), None without a selection"""
+        idx = self["list"].getCurrentIndex()
+        if not self["list"].getCurrent() or not 0 <= idx < len(self.movies):
+            return None
+        movie = self.movies[idx]
+        year = self.get_movie_year(movie)
+        title = movie.get('title', 'unknown').replace(' ', '_').replace('/', '_')
+        return movie, year, title, os.path.join(self.detailsPath, f"tmdb_{title}_{year}_details.json")
+
     def selectMovie(self):
-        if self["list"].getCurrent():
-            idx = self["list"].getCurrentIndex()
-            if 0 <= idx < len(self.movies):
-                selected_movie = self.movies[idx]
-
-                # Get year for filename
-                year = self.get_movie_year(selected_movie)
-
-                # Check if we already have a JSON file for this movie
-                title = selected_movie.get('title', 'unknown').replace(' ', '_').replace('/', '_')
-                filename = f"tmdb_{title}_{year}_details.json"
-                filepath = os.path.join(self.detailsPath, filename)
-
-                # details and images are fetched in the background, the search does not need them
-                self.startBackgroundTasks(selected_movie, filepath, title, year)
-
-                # Use the movie title and year for subtitle search
-                movie_title = selected_movie.get('title', '')
-                release_year = year if year != 'unknown_year' else ''
-
-                if movie_title and release_year:
-                    search_title = f"{movie_title} {release_year}"
-                else:
-                    search_title = movie_title
-
-                if search_title:
-                    # Close the screen and return the search title
-                    self.close(search_title)
-                else:
-                    self.session.open(MessageBox, _("Could not determine search title."), MessageBox.TYPE_INFO)
+        selected = self.getSelectedMovie()
+        if selected:
+            selected_movie, year, title, filepath = selected
+            # details and images are fetched in the background, the search does not need them
+            self.startBackgroundTasks(selected_movie, filepath, title, year)
+            movie_title = selected_movie.get('title', '')
+            if movie_title:
+                self.close(f"{movie_title} {year}" if year != 'unknown_year' else movie_title)
+            else:
+                self.session.open(MessageBox, _("Could not determine search title."), MessageBox.TYPE_INFO)
 
     def startBackgroundTasks(self, selected_movie, filepath, title, year):
         """Start background tasks for scraping details and downloading images"""
@@ -2693,94 +2413,65 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                 return downloadMovieImages(details, title, releaseYear, imagesPath)
         d.addCallback(gotDetails).addErrback(lambda failure: print("[TMDB] background task failed: %s" % failure.getErrorMessage()))
 
+    def loadDetails(self, movie, filepath):
+        """details of the file completed with the search result, None when it cannot be read"""
+        try:
+            with open(filepath, encoding='utf-8') as f:
+                return self.mergeMovieDetails(movie, json.load(f), filepath)
+        except Exception as e:
+            self.session.open(MessageBox, _("Error loading details: %s") % str(e), MessageBox.TYPE_ERROR)
+        return None
+
     def showDetails(self):
-        if self["list"].getCurrent():
-            idx = self["list"].getCurrentIndex()
-            if 0 <= idx < len(self.movies):
-                selected_movie = self.movies[idx]
+        selected = self.getSelectedMovie()
+        if not selected:
+            return
+        selected_movie, filepath = selected[0], selected[3]
 
-                # Get year for filename
-                year = self.get_movie_year(selected_movie)
+        def detailsCB(details):
+            if details:
+                self.displayDetails(self.mergeMovieDetails(selected_movie, details, filepath))
+            else:
+                self.session.open(MessageBox, _("Could not retrieve details for this movie."), MessageBox.TYPE_INFO)
 
-                # Check if we already have a JSON file for this movie
-                title = selected_movie.get('title', 'unknown').replace(' ', '_').replace('/', '_')
-                filename = f"tmdb_{title}_{year}_details.json"
-                filepath = os.path.join(self.detailsPath, filename)
+        def detailsError(failure):
+            self.session.open(MessageBox, _("Error retrieving details: %s") % failure.getErrorMessage(), MessageBox.TYPE_ERROR)
 
-                if os.path.exists(filepath):
-                    # Load from existing JSON file
-                    try:
-                        with open(filepath, encoding='utf-8') as f:
-                            details = json.load(f)
-                        # Repair JSON files previously saved by the old Details path.
-                        details = self.mergeMovieDetails(selected_movie, details, filepath)
-                        self.displayDetails(details, filepath)
-                    except Exception as e:
-                        self.session.open(MessageBox, _("Error loading details: %s") % str(e), MessageBox.TYPE_ERROR)
-                else:
-                    # Get detailed information
-                    if 'url' in selected_movie:
-                        def detailsCB(details):
-                            if details:
-                                details = self.mergeMovieDetails(selected_movie, details, filepath)
-                                self.displayDetails(details, filepath)
-                            else:
-                                self.session.open(MessageBox, _("Could not retrieve details for this movie."), MessageBox.TYPE_INFO)
-
-                        def detailsError(failure):
-                            self.session.open(MessageBox, _("Error retrieving details: %s") % failure.getErrorMessage(), MessageBox.TYPE_ERROR)
-                        self.watch(movie_details(selected_movie['url']), detailsCB, detailsError)
-                    else:
-                        self.session.open(MessageBox, _("No URL available for this movie."), MessageBox.TYPE_INFO)
+        if os.path.exists(filepath):
+            details = self.loadDetails(selected_movie, filepath)
+            if details:
+                self.displayDetails(details)
+        elif 'url' in selected_movie:
+            self.watch(movie_details(selected_movie['url']), detailsCB, detailsError)
+        else:
+            self.session.open(MessageBox, _("No URL available for this movie."), MessageBox.TYPE_INFO)
 
     def downloadImages(self):
-        if self["list"].getCurrent():
-            idx = self["list"].getCurrentIndex()
-            if 0 <= idx < len(self.movies):
-                selected_movie = self.movies[idx]
+        selected = self.getSelectedMovie()
+        if not selected:
+            return
+        selected_movie, _year, title, filepath = selected
+        if not os.path.exists(filepath):
+            self.session.open(MessageBox, _("No details available for this movie. Please view details first."), MessageBox.TYPE_INFO)
+            return
+        details = self.loadDetails(selected_movie, filepath)
+        if details:
+            release_year = self.get_movie_year(details)
+            if release_year != 'unknown_year':
+                self.session.open(MessageBox, _("Downloading images in background..."), MessageBox.TYPE_INFO, timeout=3)
+                downloadMovieImages(details, title, release_year, self.imagesPath)
+            else:
+                self.session.open(MessageBox, _("Cannot determine year for image folder."), MessageBox.TYPE_INFO)
 
-                # Get year for filename
-                year = self.get_movie_year(selected_movie)
-
-                # Check if we already have a JSON file for this movie
-                title = selected_movie.get('title', 'unknown').replace(' ', '_').replace('/', '_')
-                filename = f"tmdb_{title}_{year}_details.json"
-                filepath = os.path.join(self.detailsPath, filename)
-
-                if os.path.exists(filepath):
-                    # Load from existing JSON file
-                    try:
-                        with open(filepath, encoding='utf-8') as f:
-                            details = json.load(f)
-                        # Normalize and repair partial JSON before using it.
-                        details = self.mergeMovieDetails(selected_movie, details, filepath)
-
-                        # Extract year using our method
-                        release_year = self.get_movie_year(details)
-
-                        if release_year != 'unknown_year':
-                            # Start image download in background
-                            self.session.open(MessageBox, _("Downloading images in background..."), MessageBox.TYPE_INFO, timeout=3)
-                            downloadMovieImages(details, title, release_year, self.imagesPath)
-                        else:
-                            self.session.open(MessageBox, _("Cannot determine year for image folder."), MessageBox.TYPE_INFO)
-                    except Exception as e:
-                        self.session.open(MessageBox, _("Error loading details: %s") % str(e), MessageBox.TYPE_ERROR)
-                else:
-                    self.session.open(MessageBox, _("No details available for this movie. Please view details first."), MessageBox.TYPE_INFO)
-
-    def displayDetails(self, details, filepath):
-        # Extract year from details
+    def displayDetails(self, details):
         release_year = self.get_movie_year(details)
         if release_year == 'unknown_year':
             release_year = details.get('release_date', '').split('-')[0] if details.get('release_date') else 'unknown'
 
-        # Create folder name
         title = details.get('title', 'unknown').replace(' ', '_').replace('/', '_')
         folder_name = f"{title}_{release_year}"
         images_folder = os.path.join(self.imagesPath, folder_name)
 
-        # Open the details screen
         self.session.open(MovieDetailsScreen, details, images_folder)
 
 
@@ -2841,33 +2532,15 @@ class MovieDetailsScreen(Screen):
         self.onLayoutFinish.append(self.loadData)
 
     def loadData(self):
-        # Set text information
-        self["title"].setText(self.details.get('title', 'N/A'))
-
-        # Tagline
-        tagline = self.details.get('tagline', '')
-        self["tagline"].setText(tagline if tagline else _("No tagline available"))
-
-        # Rating
-        rating = self.details.get('rating', 'N/A')
-        self["rating"].setText(_("Rating: ") + str(rating))
-
-        # Runtime
-        runtime = self.details.get('runtime', 'N/A')
-        self["runtime"].setText(_("Runtime: ") + (f"{runtime} min" if runtime != 'N/A' else runtime))
-
-        # Adult content
-        adult = self.details.get('adult', False)
-        self["adult"].setText(_("Adult Content: ") + (_("Yes") if adult else _("No")))
-
-        # Genres
-        genres = self.details.get('genres', [])
-        genres_text = ", ".join(genres) if genres else _("No genres available")
-        self["genres"].setText(_("Genres: ") + genres_text)
-
-        # Overview
-        overview = self.details.get('overview', 'N/A')
-        self["overview"].setText(overview)
+        unknown = _("unknown")
+        details = self.details
+        self["title"].setText(details.get('title') or unknown)
+        self["tagline"].setText(details.get('tagline') or _("No tagline available"))
+        self["rating"].setText(_("Rating: ") + str(details.get('rating') or unknown))
+        self["runtime"].setText(_("Runtime: ") + str(details.get('runtime') or unknown))  # e.g. "2h 16m"
+        self["adult"].setText(_("Adult Content: ") + (_("Yes") if details.get('adult_content') else _("No")))
+        self["genres"].setText(_("Genres: ") + (", ".join(details.get('genres') or []) or _("No genres available")))
+        self["overview"].setText(details.get('overview') or unknown)
 
         # Load images
         self.loadImage("poster", "poster.jpg")
@@ -2876,15 +2549,13 @@ class MovieDetailsScreen(Screen):
         # cast_<n>.jpg belongs to the n-th actor (see downloadMovieImages)
         for i, actor in enumerate(self.details.get('cast', [])[:4]):
             self.loadImage("cast%d" % (i + 1), os.path.join("cast", "cast_%d.jpg" % (i + 1)))
-            self["cast%d_name" % (i + 1)].setText(_("%s\nas %s") % (actor.get('name', 'N/A'), actor.get('character', 'N/A')))
+            self["cast%d_name" % (i + 1)].setText(_("%s\nas %s") % (actor.get('name') or unknown, actor.get('character') or unknown))
 
     def loadImage(self, widget_name, image_path):
         full_path = os.path.join(self.images_folder, image_path)
         if os.path.exists(full_path):
             try:
-                from Tools.LoadPixmap import LoadPixmap
-                pixmap = LoadPixmap(full_path)
-                self[widget_name].instance.setPixmap(pixmap)
+                self[widget_name].instance.setPixmap(LoadPixmap(full_path))
             except Exception as e:
                 print(f"Error loading image {full_path}: {e}")
 
@@ -3015,9 +2686,7 @@ class SubsChooser(Screen):
         if self['file_list'].canDescent():
             self['file_list'].descent()
         else:
-            filePath = self['file_list'].getPath()
-#            filePath = os.path.join(self['file_list'].current_directory, self['file_list'].getFilename())
-            self.close(filePath, False)
+            self.close(self['file_list'].getPath(), False)
 
     def checkEmbeddedSubsSelection(self, embeddedSubtitle=None):
         if embeddedSubtitle:
@@ -3027,79 +2696,50 @@ class SubsChooser(Screen):
         if self.embeddedList:
             self.session.openWithCallback(self.checkEmbeddedSubsSelection, SubsEmbeddedSelection)
 
-    # Add the tmdbScraperSelection method to the SubsChooser class:
     def tmdbScraperSelection(self):
-        from .subtitles import initSubsSettings
-        settings = initSubsSettings().search
-        eventList = self.titleList if self.titleList else []
-
-        # If no title list, try to use the video name as fallback
+        if not self.searchSupport:
+            return
+        eventList = self.titleList or []
         if not eventList and self.videoPath:
-            videoName = os.path.splitext(os.path.basename(self.videoPath))[0]
-            eventList.append(videoName)
-
-        # Open TMDB scraper with the event list
-        self.session.openWithCallback(self.tmdbScraperCallback, TMDBScraperScreen, eventList, settings)
+            eventList = [os.path.splitext(os.path.basename(self.videoPath))[0]]
+        self.session.openWithCallback(self.tmdbScraperCallback, TMDBScraperScreen, eventList, self.subsSettings.search)
 
     def tmdbScraperCallback(self, searchTitle=None):
         if searchTitle:
-            # If we got a search title from TMDB, continue with web subtitle search
             self.webSubsSelection(searchTitles=[searchTitle])
 
     def webSubsSelection(self, searchTitles=None):
-        # Use provided searchTitles or fall back to self.titleList
-        actualSearchTitles = searchTitles if searchTitles is not None else self.titleList
+        def subtitlesDownloaded(subsPath=None):
+            if subsPath:
+                self.close(subsPath, False, True)
 
-        def checkDownloadedSubsSelection(downloadedSubtitle=None):
-            if downloadedSubtitle:
-                self.close(downloadedSubtitle, False, True)
-
-        def paramsDialogCB(callback=None):
-            if callback:
-                self.session.openWithCallback(checkDownloadedSubsSelection, SubsSearch, seeker, subsSettings.search, self.videoPath, actualSearchTitles, resetSearchParams=False)
-
-        def showProvidersErrorCB(callback):
-            if not callback:
-                subsSettings.search.showProvidersErrorMessage.value = False
-            if subsSettings.search.openParamsDialogOnSearch.value:
-                self.session.openWithCallback(paramsDialogCB, SubsSearchParamsMenu, seeker, subsSettings.search, actualSearchTitles, enabledList=False)
-            else:
-                self.session.openWithCallback(checkDownloadedSubsSelection, SubsSearch, seeker, subsSettings.search, self.videoPath, actualSearchTitles)
-        subsSettings = self.subsSettings
-        if not self.searchSupport:
-            return
-        seeker = E2SubsSeeker(self.session, subsSettings.search, debug=True)
-        if seeker.providers_error and subsSettings.search.showProvidersErrorMessage.value:
-            msg = _("Some subtitles providers are not working") + ".\n"
-            msg += _("For more details please check search settings") + "."
-            msg += "\n\n"
-            msg += _("Do you want to show this message again?")
-            self.session.openWithCallback(showProvidersErrorCB, MessageBox, msg, type=MessageBox.TYPE_YESNO)
-
-        elif subsSettings.search.openParamsDialogOnSearch.value:
-            self.session.openWithCallback(paramsDialogCB, SubsSearchParamsMenu, seeker, subsSettings.search, actualSearchTitles, enabledList=False)
-        else:
-            self.session.openWithCallback(checkDownloadedSubsSelection, SubsSearch, seeker, subsSettings.search, self.videoPath, actualSearchTitles)
+        if self.searchSupport:
+            openSubsSearch(self.session, self.subsSettings.search, self.videoPath, self.titleList if searchTitles is None else searchTitles, subtitlesDownloaded)
 
     def downloadedSubsSelectionCB(self, subtitles, downloadedSubtitle=None):
-        fpath = os.path.join(self.subsSettings.search.downloadHistory.path.value, 'hsubtitles.json')
-        try:
-            json.dump(subtitles, open(fpath, "w"))
-        except Exception as e:
-            print('[SubsFileChooser] downloadedSubsSelectionCB - %s' % str(e))
+        saveDownloadHistory(self.subsSettings.search.downloadHistory, subtitles)
         if downloadedSubtitle:
             self.close(downloadedSubtitle, False, True)
 
     def downloadedSubsSelection(self):
-        if not self.historySupport:
-            return
-        fpath = os.path.join(self.subsSettings.search.downloadHistory.path.value, 'hsubtitles.json')
-        try:
-            subtitles = json.load(open(fpath))
-        except Exception as e:
-            print('[SubsFileChooser] downloadedSubsSelection - %s' % str(e))
-            subtitles = []
-        self.session.openWithCallback(self.downloadedSubsSelectionCB, SubsDownloadedSelection, subtitles, self.subsSettings.search.downloadHistory)
+        if self.historySupport:
+            historySettings = self.subsSettings.search.downloadHistory
+            self.session.openWithCallback(self.downloadedSubsSelectionCB, SubsDownloadedSelection, loadDownloadHistory(historySettings), historySettings)
+
+
+class CountryFlags:
+    """loads every flag of a list once"""
+
+    def __init__(self):
+        self.folder = os.path.join(os.path.dirname(__file__), 'img', 'countries')
+        self.flags = {}
+        self.unknown = loadPNG(os.path.join(self.folder, 'UNK.png'))
+
+    def get(self, country):
+        if country not in self.flags:
+            path = os.path.join(self.folder, '%s.png' % country)
+            self.flags[country] = loadPNG(path) if os.path.isfile(path) else self.unknown
+        return self.flags[country]
 
 
 class SubsDownloadedSelection(Screen):
@@ -3112,13 +2752,13 @@ class SubsDownloadedSelection(Screen):
 
         def __init__(self, session, subtitle):
             Screen.__init__(self, session)
-            self["path"] = StaticText(_(subtitle['fpath']))
+            self["path"] = StaticText(subtitle['fpath'])
 
     skin = """
     <screen  position="center,center" size="700,520" zPosition="3" resolution="1280,720">
-        <widget source="header_name" render="Label" position = "5,10" size="360,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
-        <widget source="header_provider" render="Label" position = "380,10" size="165,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
-        <widget source="header_date" render="Label" position = "525, 10" size="170,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
+        <widget source="header_name" render="Label" position = "5,10" size="360,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_provider" render="Label" position = "380,10" size="140,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_date" render="Label" position = "525, 10" size="170,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
         <eLabel position="5,45" size="690,1" backgroundColor="#999999" />
         <widget source="subtitles" render="Listbox" scrollbarMode="showOnDemand" position="5,55" size="690,355" zPosition="3" transparent="1" >
             <convert type="TemplatedMultiContent">
@@ -3126,7 +2766,7 @@ class SubsDownloadedSelection(Screen):
                     {"default": (50, [
                         MultiContentEntryPixmapAlphaBlend(pos = (0, 15),   size = (24, 24), png=0, flags=BT_SCALE), # key,
                         MultiContentEntryText(pos = (30, 0),   size = (325, 50),  font = 0, flags = RT_HALIGN_CENTER|RT_VALIGN_CENTER|RT_WRAP, text=1, color=0xFF000004), # name,
-                        MultiContentEntryText(pos = (375, 0),  size = (165, 50),  font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 2, color=0xFF000004), # provider,
+                        MultiContentEntryText(pos = (375, 0),  size = (140, 50),  font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 2, color=0xFF000004), # provider,
                         MultiContentEntryText(pos = (520, 0), size = (170, 50), font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 3, color=0xFF000004), # date,
                     ], True, "showOnDemand"),
                     },
@@ -3192,28 +2832,20 @@ class SubsDownloadedSelection(Screen):
         self.setTitle(_("Downloaded Subtitles"))
 
     def updateSubsList(self):
-        imgDict = {'unk': loadPNG(os.path.join(os.path.dirname(__file__), 'img', 'countries', 'UNK.png'))}
+        flags = CountryFlags()
         subtitleListGUI = []
         for sub in self.subtitles[:]:
             fpath = sub['fpath']
             if not os.path.isfile(fpath):
                 self.subtitles.remove(sub)
                 continue
-            if sub.get('country', 'unk') not in imgDict:
-                countryImgPath = os.path.join(os.path.dirname(__file__), 'img', 'countries', sub['country'] + '.png')
-                if os.path.isfile(countryImgPath):
-                    imgDict[sub['country']] = loadPNG(countryImgPath)
-                    countryPng = imgDict[sub['country']]
-                else:
-                    countryPng = imgDict['unk']
             if sub in self.marked:
                 color = 0x00ff00
             else:
                 color = 0xffffff
             date = datetime.fromtimestamp(os.path.getctime(fpath)).strftime("%d-%m-%Y %H:%M")
             name = os.path.splitext(os.path.basename(fpath))[0]
-            subtitleListGUI.append((countryPng, name, sub['provider'], date, color),)
-        imgDict = None
+            subtitleListGUI.append((flags.get(sub.get('country')), name, sub['provider'], date, color))
         self['subtitles'].list = subtitleListGUI
 
     def updateEntriesSum(self):
@@ -3228,42 +2860,30 @@ class SubsDownloadedSelection(Screen):
 
     def removeEntry(self):
         def removeEntryCB(doRemove=False):
-            if doRemove:
-                if self.historySettings.removeAction.value == 'file':
-                    try:
-                        os.unlink(subtitle['fpath'])
-                    except OSError as e:
-                        print("[SubsDownloadedSelection] cannot remove - %s" % (str(e)))
-                        self.session.open(MessageBox, _("There was an error while removing subtitle, please check log"), type=MessageBox.TYPE_ERROR)
-                    else:
-                        self.subtitles.remove(subtitle)
-                        curridx = self['subtitles'].index
-                        self.updateSubsList()
-                        self['subtitles'].index = curridx - 1
-                        self.updateEntriesSum()
-                else:
-                    self.subtitles.remove(subtitle)
-                    curridx = self['subtitles'].index
-                    self.updateSubsList()
-                    self['subtitles'].index = curridx - 1
-                    self.updateEntriesSum()
+            if not doRemove:
+                return
+            if removeFile:
+                try:
+                    os.unlink(subtitle['fpath'])
+                except OSError as e:
+                    print("[SubsDownloadedSelection] cannot remove - %s" % (str(e)))
+                    self.session.open(MessageBox, _("There was an error while removing subtitle, please check log"), type=MessageBox.TYPE_ERROR)
+                    return
+            self.subtitles.remove(subtitle)
+            curridx = self['subtitles'].index
+            self.updateSubsList()
+            self['subtitles'].index = max(curridx - 1, 0)
+            self.updateEntriesSum()
 
         if self["subtitles"].count() > 0:
             subtitle = self.subtitles[self["subtitles"].index]
-            if self.historySettings.removeAction.value == 'file':
-                if self.historySettings.removeActionAsk.value:
-                    message = _("Subtitle") + " '" + subtitle['name'] + "' " + _("will be removed from file system")
-                    message += "\n\n" + _("Do you want to proceed?")
-                    self.session.openWithCallback(removeEntryCB, MessageBox, message, type=MessageBox.TYPE_YESNO)
-                else:
-                    removeEntryCB(True)
+            removeFile = self.historySettings.removeAction.value == 'file'
+            if self.historySettings.removeActionAsk.value:
+                message = _("Subtitle") + " '" + subtitle['name'] + "' " + (_("will be removed from file system") if removeFile else _("will be removed from list"))
+                message += "\n\n" + _("Do you want to proceed?")
+                self.session.openWithCallback(removeEntryCB, MessageBox, message, type=MessageBox.TYPE_YESNO)
             else:
-                if self.historySettings.removeActionAsk.value:
-                    message = _("Subtitle") + " '" + subtitle['name'] + "' " + _("will be removed from list")
-                    message += "\n\n" + _("Do you want to proceed?")
-                    self.session.openWithCallback(removeEntryCB, MessageBox, message, type=MessageBox.TYPE_YESNO)
-                else:
-                    removeEntryCB(True)
+                removeEntryCB(True)
 
     def openSettings(self):
         def menuCB(callback=None):
@@ -3288,7 +2908,8 @@ class SubsDownloadedSelection(Screen):
         if self["subtitles"].count() > 0:
             subtitle = self.subtitles[self["subtitles"].index]
             self.close(self.subtitles, subtitle['fpath'])
-        self.close(self.subtitles, None)
+        else:
+            self.close(self.subtitles, None)
 
     def cancel(self):
         self.close(self.subtitles, None)
@@ -3305,8 +2926,6 @@ class SubsDownloadedSubtitlesMenu(BaseMenuScreen):
         menuList.append(getConfigListEntry(_("Remove action"), self.historySettings.removeAction))
         menuList.append(getConfigListEntry(_("Ask on remove action"), self.historySettings.removeActionAsk))
         self["config"].setList(menuList)
-
-# source from openpli
 
 
 class SubsEmbeddedSelection(Screen):
@@ -3341,10 +2960,8 @@ class SubsEmbeddedSelection(Screen):
         self.setTitle(_("Choose subtitles"))
 
     def fillList(self):
-        idx = 0
         streams = []
-        subtitlelist = self.getSubtitleList()
-        for x in subtitlelist:
+        for x in self.getSubtitleList():
             number = str(x[1])
             description = "?"
             language = ""
@@ -3368,40 +2985,29 @@ class SubsEmbeddedSelection(Screen):
 
             elif x[0] == 2:
                 types = (_("unknown"), _("embedded"), _("SSA file"), _("ASS file"),
-                        _("SRT file"), _("VOB file"), _("PGS file"))
+                        _("SRT file"), _("VOB file"), _("PGS file"), "WebVTT", "DVB", _("closed captions"))
                 try:
                     description = types[x[2]]
                 except Exception:
                     description = _("unknown") + ": %s" % x[2]
                 number = str(int(number) + 1)
-            print(x, number, description, language)
             streams.append((x, "", number, description, language))
-            idx += 1
         self["streams"].list = streams
 
     def getSubtitleList(self):
         service = self.session.nav.getCurrentService()
         subtitle = service and service.subtitle()
-        subtitlelist = subtitle and subtitle.getSubtitleList()
-        embeddedlist = []
-        for x in subtitlelist:
-            if x[0] == 2:
-                # filter embedded subtitles
-                if x[2] not in [1, 2, 3, 4, 5, 6]:
-                    continue
-            embeddedlist.append(x)
-        return embeddedlist
-
-        self.selectedSubtitle = None
-        return subtitlelist
+        # without unknown embedded formats, 1-6 text and pictures, 7 WebVTT, 8 DVB, 9 closed captions
+        return [x for x in (subtitle and subtitle.getSubtitleList() or []) if x[0] != 2 or 1 <= x[2] <= 9]
 
     def keyOk(self):
         cur = self["streams"].getCurrent()
-        self.close(cur[0][:4])
+        if cur:
+            self.close(cur[0][:4])
 
 
 class SubsSearchProcess:
-    processes = []
+    processes = []  # keeps the running ones alive
     process_path = os.path.join(os.path.dirname(__file__), 'searchsubs.py')
     if not os.path.isfile(process_path):  # the packages of the feed only contain the compiled files
         process_path += 'c'
@@ -3410,6 +3016,7 @@ class SubsSearchProcess:
         self.log = SimpleLogger('SubsSearchProcess', SimpleLogger.LOG_INFO)
         self.data = ""
         self.__stopping = False
+        self.__answered = False
         self.appContainer = eConsoleAppContainer()
         self.stdoutAvail_conn = eConnectCallback(self.appContainer.stdoutAvail, self.dataOutCB)
         self.stderrAvail_conn = eConnectCallback(self.appContainer.stderrAvail, self.dataErrCB)
@@ -3441,7 +3048,11 @@ class SubsSearchProcess:
 
     def handleMessage(self, data):
         self.log.debug('handleMessage "%s"', data)
+        if self.__stopping:  # late message, nobody waits for it any more
+            return
         message = data['message']
+        if message in (Messages.MESSAGE_FINISHED_SCRIPT, Messages.MESSAGE_CANCELLED_SCRIPT, Messages.MESSAGE_ERROR_SCRIPT):
+            self.__answered = True
         if message == Messages.MESSAGE_UPDATE_CALLBACK:
             self.callbacks['updateCB'](data['value'])
         elif message == Messages.MESSAGE_OVERWRITE_CALLBACK:
@@ -3471,35 +3082,29 @@ class SubsSearchProcess:
         return self.appContainer.running()
 
     def stop(self):
-        def check_stopped():
-            if not self.appContainer.running():
-                self.stopTimer.stop()
-                del self.stopTimer_conn
-                del self.stopTimer
-                del self.__i
-                return
-            if self.__i == 0:
-                self.__i += 1
+        def checkStopped():
+            if self.appContainer.running() and not self.__killed:
                 self.log.debug('2. sending SIGKILL')
-                self.appContainer.kill()
-            elif self.__i == 1:
-                self.stopTimer.stop()
-                del self.stopTimer_conn
-                del self.stopTimer
-                raise Exception("cannot kill process")
+                self.__killed = True
+                self.appContainer.kill()  # no appClosed after it
+                return
+            if self.appContainer.running():
+                self.log.error('cannot kill process')
+            self.stopTimer.stop()
+            self.finished()
 
         if self.__stopping:
             self.log.debug('already stopping..')
             return
         self.__stopping = True
+        self.__killed = False
         self.log.debug('stopping process..')
-        self.__i = 0
 
         if self.appContainer.running():
             self.log.debug('1. sending SIGINT')
             self.appContainer.sendCtrlC()
             self.stopTimer = eTimer()
-            self.stopTimer_conn = eConnectCallback(self.stopTimer.timeout, check_stopped)
+            self.stopTimer_conn = eConnectCallback(self.stopTimer.timeout, checkStopped)
             self.stopTimer.start(2000, False)
         else:
             self.log.debug('process is already stopped')
@@ -3514,16 +3119,22 @@ class SubsSearchProcess:
 
     def dataErrCB(self, data):
         self.log.debug("dataErrCB: '%s'", data)
-        self.error = data
 
     def dataOutCB(self, data):
         self.log.debug("dataOutCB: '%s'", data)
         self.recieveMessages(data)
 
     def finishedCB(self, retval):
+        self.log.debug('process finished, retval:%d', retval)
+        self.finished()
+        if not self.__stopping and not self.__answered:
+            self.log.error('process ended without an answer, retval:%d', retval)
+            self.__answered = True
+            self.callbacks['errorCB']({'error_code': SubtitlesErrors.UNKNOWN_ERROR, 'provider': '', 'message': ''})
+
+    def finished(self):
         if self in self.processes:
             self.processes.remove(self)
-        self.log.debug('process finished, retval:%d', retval)
 
 
 def matchText(subtitle):
@@ -3542,37 +3153,34 @@ def historyEntry(subtitle, subFile):
     }
 
 
+def loadDownloadHistory(historySettings):
+    """entries of hsubtitles.json, the newest first"""
+    try:
+        with open(os.path.join(historySettings.path.value, 'hsubtitles.json')) as f:
+            return json.load(f)
+    except Exception as e:
+        print('[SubsSupport] cannot load download history:', e)
+    return []
+
+
+def saveDownloadHistory(historySettings, subtitles):
+    """False when hsubtitles.json cannot be written"""
+    try:
+        os.makedirs(historySettings.path.value, exist_ok=True)
+        with open(os.path.join(historySettings.path.value, 'hsubtitles.json'), 'w') as f:
+            json.dump(subtitles, f)
+        return True
+    except Exception as e:
+        print('[SubsSupport] cannot save download history:', e)
+    return False
+
+
 def addDownloadHistory(historySettings, dsubtitle):
-    """adds dsubtitle on top of hsubtitles.json, False when it cannot be saved"""
+    """adds dsubtitle on top of the history, False when it cannot be saved"""
     if not historySettings.enabled.value:
         return True
-    downloadHistoryDir = historySettings.path.value
-    if not os.path.isdir(downloadHistoryDir):
-        try:
-            os.makedirs(downloadHistoryDir)
-        except OSError:
-            pass
-    fpath = os.path.join(downloadHistoryDir, 'hsubtitles.json')
-    try:
-        with open(fpath) as f:
-            subtitles = json.load(f)
-    except Exception as e:
-        print('[SubsSearch] cannot load download history:', e)
-        subtitles = []
-    limit = int(historySettings.limit.value)
-    if dsubtitle in subtitles:
-        subtitles.remove(dsubtitle)
-    if len(subtitles) >= limit:
-        print('[SubsSearch] download history limit reached!, removing oldest entries')
-        del subtitles[max(limit - 1, 0):]
-    subtitles.insert(0, dsubtitle)
-    try:
-        with open(fpath, 'w') as f:
-            json.dump(subtitles, f)
-    except Exception as e:
-        print('[SubsSearch] cannot save download history:', e)
-        return False
-    return True
+    subtitles = [dsubtitle] + [x for x in loadDownloadHistory(historySettings) if x != dsubtitle]
+    return saveDownloadHistory(historySettings, subtitles[:int(historySettings.limit.value)])
 
 
 # .ts (radio recordings) and playlists (.m3u8/.mpd) may be audio only, they need a video size
@@ -3590,7 +3198,7 @@ def autoSearchPath(session):
         if not path:  # DVB services have no path
             return None
         local = '://' not in path
-        ext = os.path.splitext(path.split('?')[0])[1].lower()
+        ext = os.path.splitext(path if local else path.split('?')[0])[1].lower()
         if ext in AUDIO_EXTENSIONS or (local and not os.path.isfile(path)):
             return None
         service = session.nav.getCurrentService()
@@ -3655,7 +3263,7 @@ class SubsAutoSearch:
             return False
         self.videoPath = videoPath
         local = '://' not in videoPath
-        filename = os.path.splitext(os.path.basename(videoPath.split('?')[0]))[0]
+        filename = os.path.splitext(os.path.basename(videoPath if local else videoPath.split('?')[0]))[0]
         byName = not local or self.isRecording(videoPath)
         names = [n for n in ((name, filename) if byName else (filename, name)) if n]
         if not names:
@@ -3880,9 +3488,7 @@ class WebSuggestions(Suggestions):
     def _getSuggestions(self, queryString):
         queryString = (queryString or "").strip()
         if len(queryString) < self.MIN_QUERY_LENGTH:
-            d = Deferred()
-            d.callback(None)
-            return d
+            return succeed(None)
         url, params, headers = self._request(queryString)
         headers.update({"User-Agent": "SubsSupport/%s" % __version__, "Accept": "application/json"})
 
@@ -3962,13 +3568,8 @@ class HistorySuggestions(Suggestions):
         self.historyCfg = historyCfg
 
     def _getSuggestions(self, queryString):
-        def getHistory(queryString):
-            historyList = self.historyCfg.value.split(',')
-            historyList = [{'name': name, 'total': len(historyList) - idx} for idx, name in enumerate(historyList)]
-            d.callback(historyList)
-        d = Deferred()
-        getHistory(queryString)
-        return d
+        names = [x for x in self.historyCfg.value.split(',') if x]
+        return succeed([{'name': name, 'total': len(names) - idx} for idx, name in enumerate(names)])
 
 
 class BaseSuggestionsListScreen(Screen):
@@ -4197,49 +3798,28 @@ class SearchParamsHelper:
 
 
 class SubsSearchDownloadOptions(Screen, ConfigListScreen):
-    skin = """
-        <screen position="center,center" size="490,350" zPosition="5" resolution="1280,720">
-            <widget name="config" position="10, 10" size="470,110" zPosition="1" />
-            <eLabel position="8,128" size="474,79" backgroundColor="#ff0000" />
-            <widget source="fname" render="Label" position="10,130" size="470,75" valign="center" halign="center" font="Regular;19" foregroundColor="#ffffff" zPosition="1" />
-            <eLabel position="8,220" size="474,79" backgroundColor="#00ff00" />
-            <widget source="dpath" render="Label" position="10,222" size="470,75" valign="center" halign="center" font="Regular;19" foregroundColor="#ffffff" zPosition="1" />
-            <eLabel position="5,305" size="480,1" backgroundColor="#999999" />
-            <ePixmap  pixmap="skin_default/buttons/key_red.png" position="10,315" size="35,25" transparent="1" alphatest="on" scale="1" />
-            <widget source="key_red" render="Label" position = "50, 315" size="110,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-            <ePixmap pixmap="skin_default/buttons/key_green.png" position="170,315" size="35,25" transparent="1" alphatest="on" scale="1" />
-            <widget source="key_green" render="Label" position = "210, 315" size="110,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-            <ePixmap pixmap="skin_default/buttons/key_blue.png" position="330,315" size="35,25" transparent="1" alphatest="on" scale="1" />
-            <widget source="key_blue" render="Label" position = "370, 315" size="480,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-        </screen>
-    """
-
     def __init__(self, session, subtitle, saveAs, saveTo, addLang, dPath, vPath=None):
         Screen.__init__(self, session)
+        isLocal = bool(vPath and os.path.isfile(vPath))
         saveAsOptions = []
         saveAsOptions.append(('version', _("Release")))
-        if vPath is not None and os.path.isfile(vPath):
+        if isLocal:
             saveAsOptions.append(('video', _("Video filename")))
         saveAsOptions.append(('custom', _("User defined")))
         saveToOptions = []
         saveToOptions.append(('custom', _('User defined')))
-        if vPath is not None and os.path.isfile(vPath):
+        if isLocal:
             saveToOptions.append(('video', _('Next to video')))
-        if saveAs == 'default' or (saveAs == 'video' and vPath is None):
+        if saveAs == 'default' or (saveAs == 'video' and not isLocal):
             # we don't know what the default filename will be
             saveAs = 'version'
-        if saveTo == 'video' and vPath is None:
+        if saveTo == 'video' and not isLocal:
             saveTo = 'custom'
         self.configSaveAs = ConfigSelection(default=saveAs, choices=saveAsOptions)
         self.configSaveTo = ConfigSelection(default=saveTo, choices=saveToOptions)
         self.configAddLang = ConfigYesNo(default=addLang)
-        configList = [
-            getConfigListEntry(_("Save to"), self.configSaveTo),
-            getConfigListEntry(_("Save as"), self.configSaveAs),
-            getConfigListEntry(_("Append language to filename"), self.configAddLang),
-        ]
         self.skinName = "Setup"
-        ConfigListScreen.__init__(self, configList, session)
+        ConfigListScreen.__init__(self, [], session, on_change=self.changed)
         self.subtitle = subtitle
         self.olddPath = dPath
         self.vPath = vPath
@@ -4265,6 +3845,7 @@ class SubsSearchDownloadOptions(Screen, ConfigListScreen):
              "green": self.editDPath,
              "blue": self.resetDefaults
         }, -2)
+        self.onLayoutFinish.append(self.buildMenu)
         self.onLayoutFinish.append(self.updateFName)
         self.onLayoutFinish.append(self.updateDPath)
         self.setTitle(_("Download options"))
@@ -4325,6 +3906,7 @@ class SubsSearchDownloadOptions(Screen, ConfigListScreen):
                 self.dpath = callback
                 self.configSaveTo.value = "custom"
                 self["config"].invalidate(self.configSaveTo)
+                self.updateDescription()
         self.session.openWithCallback(editDPathCB, LocationBox, _("Edit download path"), currDir=self.dpath.strip())
 
     def confirm(self):
@@ -4339,43 +3921,30 @@ class SubsSearchDownloadOptions(Screen, ConfigListScreen):
     def cancel(self):
         self.close(None, None)
 
-    def keyRight(self):
-        saveAsConfig = False
-        if self['config'].getCurrent()[1] == self.configSaveAs:
-            saveAsConfig = True
-            currIdx = self.configSaveAs.choices.index(self.configSaveAs.value)
-            if currIdx == len(self.configSaveAs.choices) - 1:
-                nextChoice = self.configSaveAs.choices[0]
-            else:
-                nextChoice = self.configSaveAs.choices[currIdx + 1]
-            if nextChoice == 'custom':
-                self.configSaveAs.value = nextChoice
-        ConfigListScreen.keyRight(self)
-        if saveAsConfig:
+    def changed(self):
+        current = self["config"].getCurrent()[1]
+        if current is self.configSaveAs:
             self.buildMenu()
-        if self['config'].getCurrent()[1] in (self.configSaveAs, self.configAddLang):
-            self.updateFName()
-        elif self['config'].getCurrent()[1] in (self.configSaveTo,):
+        if current is self.configSaveTo:
             self.updateDPath()
+        else:
+            self.updateFName()
+
+    def skipCustom(self, step):
+        # the user defined name is typed in, see editFName
+        if self["config"].getCurrent()[1] is self.configSaveAs:
+            choices = self.configSaveAs.choices
+            following = choices[(choices.index(self.configSaveAs.value) + step) % len(choices)]
+            if following == "custom":
+                self.configSaveAs.value = following
+
+    def keyRight(self):
+        self.skipCustom(1)
+        ConfigListScreen.keyRight(self)
 
     def keyLeft(self):
-        saveAsConfig = False
-        if self['config'].getCurrent()[1] == self.configSaveAs:
-            saveAsConfig = True
-            currIdx = self.configSaveAs.choices.index(self.configSaveAs.value)
-            if currIdx == 0:
-                nextChoice = self.configSaveAs.choices[len(self.configSaveAs.choices) - 1]
-            else:
-                nextChoice = self.configSaveAs.choices[currIdx - 1]
-            if nextChoice == 'custom':
-                self.configSaveAs.value = nextChoice
+        self.skipCustom(-1)
         ConfigListScreen.keyLeft(self)
-        if saveAsConfig:
-            self.buildMenu()
-        if self['config'].getCurrent()[1] in (self.configSaveAs, self.configAddLang):
-            self.updateFName()
-        elif self['config'].getCurrent()[1] in (self.configSaveTo,):
-            self.updateDPath()
 
 
 class SubsSearchContextMenu(Screen):
@@ -4429,12 +3998,12 @@ class SubsSearchContextMenu(Screen):
 class SubsSearch(Screen):
     skin = """
     <screen name="SubsSearch" position="center,center" size="700,520" zPosition="3" resolution="1280,720">
-        <widget source="search_info" render="Listbox" position="10,10" size="680,150" zPosition="3" scrollbarMode="showNever"  transparent="1" >
+        <widget source="search_info" render="Listbox" position="10,10" size="570,154" zPosition="3" scrollbarMode="showNever"  transparent="1" >
             <convert type="TemplatedMultiContent">
                 {"templates":
                     {"default": (22, [
                         MultiContentEntryText(pos = (0, 0),   size = (200, 22),  font = 0, color = 0xDAA520, flags = RT_HALIGN_LEFT,  text = 0), # langname,
-                        MultiContentEntryText(pos = (205, 0),   size = (400, 22),  font = 0, flags = RT_HALIGN_LEFT,  text = 1)
+                        MultiContentEntryText(pos = (205, 0),   size = (360, 22),  font = 0, flags = RT_HALIGN_LEFT,  text = 1)
                     ], False, "showNever"),
                     },
                 "fonts": [gFont("Regular", 18)],
@@ -4442,26 +4011,26 @@ class SubsSearch(Screen):
                 }
             </convert>
         </widget>
-        <widget source="header_country" render="Label" position = "5,175" size="120,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
-        <widget source="header_release" render="Label" position = "145,175" size="335,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
-        <widget source="header_provider" render="Label" position = "505, 175" size="135,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
-        <widget source="header_sync" render="Label" position = "650, 175" size="20,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
+        <widget source="header_country" render="Label" position = "5,175" size="120,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_release" render="Label" position = "145,175" size="335,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_provider" render="Label" position = "505, 175" size="135,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_sync" render="Label" position = "650, 175" size="20,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
         <eLabel position="5,205" size="690,1" backgroundColor="#999999" />
         <widget name="loadmessage"  position="5,210" size="690,260" valign="center" halign="center" font="Regular;19" foregroundColor="#ffffff" zPosition="4" />
         <widget name="errormessage" position="5,210" size="690,260" valign="center" halign="center" font="Regular;19" foregroundColor="#ff0000" zPosition="5" />
         <widget source="subtitles" render="Listbox" scrollbarMode="showOnDemand" position="5,210" size="690,260" zPosition="3" transparent="1" >
             <convert type="TemplatedMultiContent">
                 {"templates":
-                    {"default": (23, [
-                        MultiContentEntryPixmapAlphaBlend(pos = (0, 0),   size = (24, 24), png=0, flags=BT_SCALE), # key,
+                    {"default": (26, [
+                        MultiContentEntryPixmapAlphaBlend(pos = (0, 1),   size = (24, 24), png=0, flags=BT_SCALE), # key,
                         MultiContentEntryText(pos = (30, 0),   size = (100, 25),  font = 0, flags = RT_HALIGN_LEFT,  text = 1), # language,
                         MultiContentEntryText(pos = (140, 0),  size = (335, 25),  font = 0, flags = RT_HALIGN_LEFT,  text = 2), # filename,
                         MultiContentEntryText(pos = (500, 0), size = (135, 25), font = 0, flags = RT_HALIGN_LEFT,  text = 3), # size,
-                        MultiContentEntryPixmapAlphaBlend(pos = (645, 0),   size = (24, 24), png=4, flags=BT_SCALE), # syncPng,
+                        MultiContentEntryPixmapAlphaBlend(pos = (645, 1),   size = (24, 24), png=4, flags=BT_SCALE), # syncPng,
                     ], True, "showOnDemand"),
                     },
                 "fonts": [gFont("Regular", 18), gFont("Regular", 16)],
-                "itemHeight": 23
+                "itemHeight": 26
                 }
             </convert>
         </widget>
@@ -4469,7 +4038,7 @@ class SubsSearch(Screen):
         <widget source="key_menu_img" render="Pixmap" pixmap="skin_default/buttons/key_menu.png" position="3,485" size="35,25" transparent="1" alphatest="on" scale="1" >
             <convert type="ConditionalShowHide" />
         </widget>
-        <widget source="key_info_img" render="Pixmap" pixmap="skin_default/buttons/key_info.png" position="667,485" size="35,25" transparent="1" alphatest="on" scale="1" >
+        <widget source="key_info_img" render="Pixmap" pixmap="skin_default/buttons/key_info.png" position="663,485" size="35,25" transparent="1" alphatest="on" scale="1" >
             <convert type="ConditionalShowHide" />
         </widget>
         <ePixmap  pixmap="skin_default/buttons/key_red.png" position="40,485" size="35,25" transparent="1" alphatest="on" scale="1" />
@@ -4480,7 +4049,7 @@ class SubsSearch(Screen):
         <widget source="key_yellow" render="Label" position="405, 485" size="110,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
         <ePixmap pixmap="skin_default/buttons/key_blue.png" position="525,485" size="35,25" transparent="1" alphatest="on" scale="1" />
         <widget source="key_blue" render="Label" position="565, 485" size="100,25" font="Regular;20" halign="left" valign="center" foregroundColor="white" />
-        <widget name="poster" position="570,10" size="120,180" zPosition="2" />
+        <widget name="poster" position="584,10" size="106,159" zPosition="2" scale="1" />
     </screen> """
 
     def __init__(self, session, seeker, searchSettings, filepath=None, searchTitles=None, resetSearchParams=True, standAlone=False):
@@ -4488,17 +4057,13 @@ class SubsSearch(Screen):
         self.searchSettings = searchSettings
         self.standAlone = standAlone
         searchTitles = searchTitles or [""]
-        TMDBbackup_path = config.plugins.subtitlesSupport.settingsTMDBDataPath.value
-        self.detailsPath = os.path.join(TMDBbackup_path, "details")
-        self.imagesPath = os.path.join(TMDBbackup_path, "images")
+        self.imagesPath = os.path.join(config.plugins.subtitlesSupport.settingsTMDBDataPath.value, "images")
         self.searchParamsHelper = SearchParamsHelper(seeker, searchSettings)
         self.seeker = seeker
         self.searchExpression = searchTitles[0]
         self.searchTitles = searchTitles
-        self.filepath = filepath
-        if self.filepath:
-            self.filepath = unquote(self.filepath)
-        self.isLocalFilepath = filepath and os.path.isfile(filepath) or False
+        self.isLocalFilepath = bool(filepath and os.path.isfile(filepath))
+        self.filepath = unquote(filepath) if filepath and not self.isLocalFilepath else filepath
         self.searchTitle = searchSettings.title
         self.searchType = searchSettings.type
         self.searchYear = searchSettings.year
@@ -4611,27 +4176,29 @@ class SubsSearch(Screen):
             self.onLayoutFinish.append(self.searchSubs)
         else:
             self.onLayoutFinish.append(self.searchMessage)
-        self.onClose.append(self.__contextMenu.hide)
-        self.onClose.append(self.__contextMenu.doClose)
+        self.onClose.append(self.__deleteContextMenu)
         self.onClose.append(self.message.exit)
         self.onClose.append(self.searchParamsHelper.resetSearchParams)
         self.onClose.append(self.stopSearchSubs)
         self.onClose.append(self.closeSeekers)
 
+    def __deleteContextMenu(self):
+        self.session.deleteDialog(self.__contextMenu)
+
     def eventinfo(self):
         tmdb_file = resolveFilename(SCOPE_PLUGINS, "Extensions/tmdb")
+        service = self.session.nav.getCurrentService()
+        event = service and service.info().getEvent(0)  # 0 = now, 1 = next
+        name = event and event.getEventName() or ''
         if os.path.exists(tmdb_file):
             from Plugins.Extensions.tmdb import tmdb
-            service = self.session.nav.getCurrentService()
-            event = service and service.info().getEvent(0)  # 0 = now, 1 = next
-            name = event and event.getEventName() or ''
             self.session.open(tmdb.tmdbScreen, name, 2)
+        elif name:
+            self.session.open(TMDBScraperScreen, [name], self.searchSettings)
         else:
             self.session.open(MessageBox, _('Sorry!\ntmdb is not installed on your image'), MessageBox.TYPE_ERROR, timeout=5)
 
     def __getSubtitlesRenderer(self):
-        from Components.Sources.Source import Source
-        from Components.Renderer.Listbox import Listbox
         for r in self.renderer:
             if isinstance(r, Listbox):
                 s = r
@@ -4674,26 +4241,15 @@ class SubsSearch(Screen):
         searchInfoList.append((_("Use File path") + ":", useFilePathStr))
         self['search_info'].list = searchInfoList
 
-    def updateSubsList(self):  # TODO get country imgages from default skin
-        imgDict = {
-            'sync': loadPNG(os.path.join(os.path.dirname(__file__), 'img', 'check.png')),
-            'unk': loadPNG(os.path.join(os.path.dirname(__file__), 'img', 'countries', 'UNK.png'))
-        }
+    def updateSubsList(self):
+        flags = CountryFlags()
+        checkPng = loadPNG(os.path.join(os.path.dirname(__file__), 'img', 'check.png'))
         subtitleListGUI = []
         for sub in self.subtitlesList:
-            sync = 'sync' in sub and sub['sync'] or False
-            if sub['country'] not in imgDict:
-                countryImgPath = os.path.join(os.path.dirname(__file__), 'img', 'countries', sub['country'] + '.png')
-                if os.path.isfile(countryImgPath):
-                    countryPng = loadPNG(countryImgPath)
-                    imgDict[sub['country']] = countryPng
-                else:
-                    countryPng = imgDict['unk']
-            syncPng = sync and imgDict['sync'] or None
+            syncPng = checkPng if sub.get('sync') else None
             # 5 = match score for skins, the default skin shows it in the context menu
-            subtitleListGUI.append((countryPng, _(sub['language_name']),
-                sub['filename'], sub['provider'], syncPng, "%d%%" % sub.get('rank', 0)),)
-        imgDict = None
+            subtitleListGUI.append((flags.get(sub['country']), _(sub['language_name']),
+                sub['filename'], sub['provider'], syncPng, "%d%%" % sub.get('rank', 0)))
         self['subtitles'].list = subtitleListGUI
 
     def updateBottomMenu(self):
@@ -4865,7 +4421,7 @@ class SubsSearch(Screen):
         elif self.searchSettings.defaultSort.value == 'provider':
             subtitlesList = self.seeker.sortSubtitlesList(subtitlesList, langs, sort_provider=True)
         self.subtitlesList = subtitlesList
-        if len(self.subtitlesList) == 0:
+        if not self.subtitlesList:
             noSubtitlesMessage = _("No subtitles found :(")
             noSubtitlesMessage += "\n" + _("Try update(simplify) search expression and try again..")
             self.message.info(noSubtitlesMessage)
@@ -4887,10 +4443,7 @@ class SubsSearch(Screen):
 
     def searchSubsError(self, error):
         print('[SubsSearch] search error', str(error))
-        try:
-            self.message.error(error.message, 4000)
-        except Exception:
-            self.message.error("error", 4000)
+        self.showError(error, _("search error occurred, for details see %s") % "/tmp/subssupport.log")
         self.subtitlesList = []
         self.subtitlesDict = {}
         self.updateSubsList()
@@ -4989,7 +4542,6 @@ class SubsSearch(Screen):
                     MessageBox.TYPE_ERROR, timeout=3)
         self.__downloadedSubtitles.append(dsubtitle)
         self.afterDownloadSuccess(dsubtitle)
-        self.message.hide()
         self.__downloading = False
         del self.__downloadingSubtitle
         self.updateBottomMenu()
@@ -5002,15 +4554,17 @@ class SubsSearch(Screen):
         self.updateBottomMenu()
         self.updateActionMaps()
 
-        errorMessageFormat = "[{0}]: {1}"
-        if e['error_code'] == SubtitlesErrors.CAPTCHA_RETYPE_ERROR:
-            self.message.error(errorMessageFormat.format(e['provider'], _("captcha doesn't match, try again...")), 4000)
-        elif e['error_code'] == SubtitlesErrors.INVALID_CREDENTIALS_ERROR:
-            self.message.error(errorMessageFormat.format(e['provider'], _("invalid credentials provided, correct them and try again")), 4000)
-        elif e['error_code'] == SubtitlesErrors.NO_CREDENTIALS_ERROR:
-            self.message.error(errorMessageFormat.format(e['provider'], _("no credentials provided, set them and try again")), 4000)
-        else:
-            self.message.error(_("download error occurred, for details see %s") % "/tmp/subssupport.log", 4000)
+        self.showError(e, _("download error occurred, for details see %s") % "/tmp/subssupport.log")
+
+    def showError(self, e, unknownText):
+        text = {
+            SubtitlesErrors.CAPTCHA_RETYPE_ERROR: _("captcha doesn't match, try again..."),
+            SubtitlesErrors.INVALID_CREDENTIALS_ERROR: _("invalid credentials provided, correct them and try again"),
+            SubtitlesErrors.NO_CREDENTIALS_ERROR: _("no credentials provided, set them and try again")
+        }.get(e['error_code']) or e.get('message')  # the message of the provider, e.g. a reached download limit
+        if text and e['provider']:
+            text = "[%s]: %s" % (e['provider'], text)
+        self.message.error(text or unknownText, 4000)
 
     def cancelDownloadSubs(self):
         print('[SubsSearch] download cancelled')
@@ -5023,7 +4577,10 @@ class SubsSearch(Screen):
 
     def afterDownloadSuccess(self, subtitle):
         if not self.standAlone and self.__closeOnSuccess:
+            self.message.hide()
             self.close(subtitle['fpath'])
+        else:
+            self.message.info(_("Subtitle saved: %s") % subtitle['fpath'], 4000)
         self.__closeOnSuccess = None
 
     def openContextMenu(self):
@@ -5040,35 +4597,17 @@ class SubsSearch(Screen):
             (_("Download and Load (more...)"), "do_more"),
         ]
         if not self.isLocalFilepath or self.standAlone:
-            downloadOptions.remove(downloadOptions[1])
-            downloadAndLoadOptions.remove(downloadAndLoadOptions[1])
+            del downloadOptions[1]
+            del downloadAndLoadOptions[1]
+        saveTo = self.searchSettings.saveTo.value
+        for options in (downloadOptions, downloadAndLoadOptions):  # the target of the settings first
+            options.sort(key=lambda x: not x[1].endswith("_%s" % saveTo))
         if self.standAlone:
-            del downloadAndLoadOptions[:]
-        options = []
-        if not self.searchSettings.loadSubtitlesAfterDownload.value or self.standAlone:
-            if len(downloadOptions) > 0:
-                if self.searchSettings.saveTo.value == "custom":
-                    options.append(downloadOptions[0])
-                elif self.searchSettings.saveTo.value == "video" and self.isLocalFilepath:
-                    options.append(downloadOptions[1])
-                elif self.searchSettings.saveTo.value == "more":
-                    options.append(downloadOptions[-1])
-                for o in downloadOptions:
-                    if o not in options:
-                        options.append(o)
-                options.extend(downloadAndLoadOptions)
+            options = downloadOptions
+        elif self.searchSettings.loadSubtitlesAfterDownload.value:
+            options = downloadAndLoadOptions + downloadOptions
         else:
-            if len(downloadAndLoadOptions) > 0:
-                if self.searchSettings.saveTo.value == "custom":
-                    options.append(downloadAndLoadOptions[0])
-                elif self.searchSettings.saveTo.value == "video" and self.isLocalFilepath:
-                    options.append(downloadAndLoadOptions[1])
-                elif self.searchSettings.saveTo.value == "more":
-                    options.append(downloadAndLoadOptions[-1])
-                for o in downloadAndLoadOptions:
-                    if o not in options:
-                        options.append(o)
-                options.extend(downloadOptions)
+            options = downloadOptions + downloadAndLoadOptions
 
         subtitle = self.subtitlesList[self["subtitles"].index]
         self.__contextMenu.updateGUI(subtitle, options)
@@ -5110,7 +4649,6 @@ class SubsSearch(Screen):
 
     def delayedPosterUpdate(self):
         """Update poster after a short delay to ensure search parameters are set"""
-        from enigma import eTimer
         self.posterTimer = eTimer()
         self.posterTimer.callback.append(self.updatePoster)
         self.posterTimer.start(1000, True)  # 1 second delay
@@ -5118,149 +4656,51 @@ class SubsSearch(Screen):
     def updatePoster(self):
         """Update the movie poster based on search title and year"""
         try:
+            pixmap = None
             title = self.searchTitle.value
-            year = str(self.searchYear.value) if self.searchYear.value else ""
-
-            print(f"[SubsSearch] Looking for poster for: {title} ({year})")
-
-            if title:
-                # Try multiple folder name variations
-                possible_folders = self.generatePossibleFolderNames(title, year)
-
-                images_dir = self.imagesPath
-
-                # Check if images directory exists
-                if not os.path.exists(images_dir):
-                    print(f"[SubsSearch] Images directory does not exist: {images_dir}")
-                    self.showDefaultPoster()
-                    return
-
-                # Look for matching folders
-                matching_folder = self.findMatchingFolder(images_dir, possible_folders)
-
-                if matching_folder:
-                    poster_path = os.path.join(images_dir, matching_folder, "poster.jpg")
-                    print(f"[SubsSearch] Trying poster path: {poster_path}")
-
-                    if os.path.exists(poster_path):
-                        from Tools.LoadPixmap import LoadPixmap
-                        try:
-                            pixmap = LoadPixmap(poster_path)
-                            if pixmap:
-                                self["poster"].instance.setPixmap(pixmap)
-                                self["poster"].show()
-                                print(f"[SubsSearch] Poster loaded successfully: {poster_path}")
-
-                                # Stop the refresh timer since we found the poster
-                                self.posterRefreshTimer.stop()
-                                self.posterRefreshCount = 0
-                                return
-                            else:
-                                print(f"[SubsSearch] Failed to load pixmap: {poster_path}")
-                        except Exception as e:
-                            print(f"[SubsSearch] Error loading poster: {e}")
-                    else:
-                        print(f"[SubsSearch] Poster file does not exist: {poster_path}")
-                else:
-                    print(f"[SubsSearch] No matching folder found for: {title}")
-                    # List available folders for debugging
-                    available_folders = [f for f in os.listdir(images_dir) if os.path.isdir(os.path.join(images_dir, f))]
-                    print(f"[SubsSearch] Available folders: {available_folders}")
-
-            # If no poster found, show default poster and start refresh timer
-            self.showDefaultPoster()
-            self.startPosterRefreshTimer()
-
+            if title and os.path.isdir(self.imagesPath):
+                folder = self.findPosterFolder(title, self.searchYear.value)
+                poster = folder and os.path.join(self.imagesPath, folder, "poster.jpg")
+                if poster and os.path.exists(poster):
+                    pixmap = LoadPixmap(poster)
+            if pixmap:
+                self["poster"].instance.setPixmap(pixmap)
+                self["poster"].show()
+                self.posterRefreshTimer.stop()
+                self.posterRefreshCount = 0
+                return
         except Exception as e:
             print(f"[SubsSearch] Error in updatePoster: {e}")
             traceback.print_exc()
-            self.showDefaultPoster()
+        self.showDefaultPoster()
+        if os.path.isdir(self.imagesPath):
             self.startPosterRefreshTimer()
 
-    def generatePossibleFolderNames(self, title, year):
-        """Generate all possible folder name variations"""
-        # Remove any year from the title if present
-        clean_title = re.sub(r'\s*\(\d{4}\)$', '', title).strip()
-
-        # Format title for folder name (replace special characters)
-        formatted_title = clean_title.replace(' ', '_').replace(':', '_').replace('/', '_').replace('\\', '_').replace('?', '_').replace('*', '_')
-
-        possible_folders = []
-
-        # Try different combinations with and without year
-        if year:
-            # With year
-            possible_folders.append(f"{formatted_title}_{year}")
-            possible_folders.append(f"{clean_title.replace(' ', '_')}_{year}")
-
-            # Try with original title formatting (with colons)
-            if ':' in clean_title:
-                possible_folders.append(f"{clean_title.replace(' ', '_')}_{year}")
-
-        # Without year
-        possible_folders.append(formatted_title)
-        possible_folders.append(clean_title.replace(' ', '_'))
-
-        # Try with original title formatting (with colons)
-        if ':' in clean_title:
-            possible_folders.append(clean_title.replace(' ', '_'))
-
-        return possible_folders
-
-    def findMatchingFolder(self, images_dir, possible_folders):
-        """Find a matching folder from the list of possible names"""
-        # First try exact matches
-        for folder in os.listdir(images_dir):
-            folder_path = os.path.join(images_dir, folder)
-            if os.path.isdir(folder_path) and folder in possible_folders:
-                return folder
-
-        # Then try partial matches (starts with)
-        for folder in os.listdir(images_dir):
-            folder_path = os.path.join(images_dir, folder)
-            if os.path.isdir(folder_path):
-                for possible_folder in possible_folders:
-                    if folder.startswith(possible_folder):
-                        return folder
-
-        # Finally try case-insensitive matches
-        possible_folders_lower = [f.lower() for f in possible_folders]
-        for folder in os.listdir(images_dir):
-            folder_path = os.path.join(images_dir, folder)
-            if os.path.isdir(folder_path) and folder.lower() in possible_folders_lower:
-                return folder
-
-        return None
+    def findPosterFolder(self, title, year):
+        """Folder of a movie in the TMDB images, named title_year (see downloadMovieImages)"""
+        title = re.sub(r'\s*\(\d{4}\)$', '', title).strip().replace(' ', '_').replace('/', '_')
+        pattern = re.compile(r'%s(_%s)?' % (re.escape(title), year or r'\d{4}'), re.IGNORECASE)
+        # with a year before without, the first one when the year is unknown
+        return max(sorted(x for x in os.listdir(self.imagesPath) if pattern.fullmatch(x)), key=len, default=None)
 
     def startPosterRefreshTimer(self):
         """Start the timer to periodically check for posters"""
         if self.posterRefreshCount < self.maxPosterRefreshAttempts:
-            self.posterRefreshTimer.start(6000, True)  # Check every 3 seconds
+            self.posterRefreshTimer.start(6000, True)
             self.posterRefreshCount += 1
-            print(f"[SubsSearch] Poster refresh scheduled (attempt {self.posterRefreshCount}/{self.maxPosterRefreshAttempts})")
-        else:
-            print("[SubsSearch] Max poster refresh attempts reached")
 
     def refreshPosterPeriodically(self):
         """Periodically check if the poster has been downloaded"""
-        print("[SubsSearch] Refreshing poster check...")
         self.updatePoster()
 
     def showDefaultPoster(self):
         """Show default poster when no specific poster is found"""
         try:
-            default_poster = "/usr/lib/enigma2/python/Plugins/Extensions/SubsSupport/img/default_poster.jpg"
-            # Fallback to a simple default if the specified one doesn't exist
-            if not os.path.exists(default_poster):
-                default_poster = "/usr/share/enigma2/skin_default/no_cover.png"
-
+            default_poster = "/usr/share/enigma2/skin_default/no_cover.png"
             if os.path.exists(default_poster):
-                from Tools.LoadPixmap import LoadPixmap
                 self["poster"].instance.setPixmap(LoadPixmap(default_poster))
                 self["poster"].show()
-                print("[SubsSearch] Default poster loaded")
             else:
-                print("[SubsSearch] Default poster not found, hiding poster widget")
                 self["poster"].hide()
         except Exception as e:
             print(f"[SubsSearch] Error loading default poster: {e}")
@@ -5272,7 +4712,6 @@ class SubsSearch(Screen):
                 self.updateSearchInfoList()
                 self.updateBottomMenu()
 
-                # Reset refresh counter and update poster
                 self.posterRefreshCount = 0
                 self.updatePoster()
 
@@ -5281,33 +4720,22 @@ class SubsSearch(Screen):
         self.session.openWithCallback(updateSearchParamsCB, SubsSearchParamsMenu, self.seeker, self.searchSettings, self.searchTitles, False)
 
     def close(self, result=None):
-        """Override close method to stop the refresh timer"""
+        """Override close method to stop the poster timers"""
+        self.posterTimer.stop()
         self.posterRefreshTimer.stop()
         Screen.close(self, result)
 
     def openDownloadHistory(self):
         def openDownloadHistoryCB(subtitles, subtitle=None):
-            if len(subtitles) > 0:
-                if not self.searchSettings.downloadHistory.enabled.value:
-                    for i in self.__downloadedSubtitles:
-                        if i in subtitles:
-                            subtitles.remove(i)
-                try:
-                    json.dump(subtitles, open(fpath, "w"))
-                except Exception as e:
-                    print('[SubsSearch] save download history:', e)
-            if subtitle is not None:
-                if not self.standAlone:
-                    self.close(subtitle)
+            if not historySettings.enabled.value:  # only shown, not saved
+                subtitles = [x for x in subtitles if x not in self.__downloadedSubtitles]
+            saveDownloadHistory(historySettings, subtitles)
+            if subtitle is not None and not self.standAlone:
+                self.close(subtitle)
 
-        fpath = os.path.join(self.searchSettings.downloadHistory.path.value, 'hsubtitles.json')
-        try:
-            subtitles = json.load(open(fpath))
-        except Exception as e:
-            print('[SubsSearch] cannot load download history:', e)
-            subtitles = []
+        historySettings = self.searchSettings.downloadHistory
         self.session.openWithCallback(openDownloadHistoryCB, SubsDownloadedSelection,
-            subtitles, self.searchSettings.downloadHistory, self.__downloadedSubtitles)
+            loadDownloadHistory(historySettings), historySettings, self.__downloadedSubtitles)
 
     def openSettings(self):
         def openSettingsCB(langChanged=False):
@@ -5357,13 +4785,14 @@ class SubsSearchSettings(Screen, ConfigListScreen):
         if historySettings.enabled.value:
             configList.append(getConfigListEntry(_("Load/Save download history directory"), historySettings.path))
         return configList
+
     skin = """
     <screen position="center,center" size="650,520" zPosition="3" resolution="1280,720">
         <widget name="config" position="10,10" size="630,210" font="Regular;20" itemHeight="30" scrollbarMode="showOnDemand" />
         <eLabel position="5,228" size="640,1" backgroundColor="#999999" />
-        <widget source="header_name" render="Label" position="10,234" size="200,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
-        <widget source="header_lang" render="Label" position="220,234" size="180,25" font="Regular;18" halign="left" foregroundColor="#0xcccccc" />
-        <widget source="header_state" render="Label" position="410,234" size="200,25" font="Regular;18" halign="right" foregroundColor="#0xcccccc" />
+        <widget source="header_name" render="Label" position="10,234" size="200,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_lang" render="Label" position="220,234" size="180,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_state" render="Label" position="410,234" size="200,25" font="Regular;18" halign="right" foregroundColor="#cccccc" />
         <eLabel position="5,262" size="640,1" backgroundColor="#999999" />
         <widget source="providers" render="Listbox" scrollbarMode="showOnDemand" position="10,268" size="630,196" zPosition="3" transparent="1" >
             <convert type="TemplatedMultiContent">
@@ -5399,7 +4828,7 @@ class SubsSearchSettings(Screen, ConfigListScreen):
 
     def __init__(self, session, searchSettings, seeker, isLocalFilepath=True):
         Screen.__init__(self, session)
-        ConfigListScreen.__init__(self, [], session=session)
+        ConfigListScreen.__init__(self, [], session=session, on_change=self.changed)
         self.searchSettings = searchSettings
         self.searchParamsHelper = SearchParamsHelper(seeker, searchSettings)
         self.providers = seeker.seekers
@@ -5532,10 +4961,10 @@ class SubsSearchSettings(Screen, ConfigListScreen):
         s = self.searchSettings
         return elements + [x for x in (s.suggestions.provider, s.suggestions.apiKey, s.autoDownloadMinRank, s.downloadHistory.path) if x not in elements]
 
-    def rebuildMenuOn(self):
-        # rows which show/hide other rows
+    def changed(self):
         s = self.searchSettings
-        return (s.downloadHistory.enabled, s.suggestions.enabled, s.suggestions.provider, s.autoDownload)
+        if self['config'].getCurrent()[1] in (s.downloadHistory.enabled, s.suggestions.enabled, s.suggestions.provider, s.autoDownload):
+            self.buildMenu()  # they show/hide other rows
 
     def keyUp(self):
         if self.focus == self.FOCUS_CONFIG:
@@ -5566,14 +4995,10 @@ class SubsSearchSettings(Screen, ConfigListScreen):
     def keyRight(self):
         if self.focus == self.FOCUS_CONFIG:
             ConfigListScreen.keyRight(self)
-            if self['config'].getCurrent()[1] in self.rebuildMenuOn():
-                self.buildMenu()
 
     def keyLeft(self):
         if self.focus == self.FOCUS_CONFIG:
             ConfigListScreen.keyLeft(self)
-            if self['config'].getCurrent()[1] in self.rebuildMenuOn():
-                self.buildMenu()
 
     def resetDefaults(self):
         for x in self["config"].list:
@@ -5614,7 +5039,7 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
     LIST_SUGGESTIONS = 1
     LIST_HISTORY = 2
 
-    def __init__(self, session, seeker, searchSettings, titleList=None, resetSearchParams=True, enabledList=True, windowTitle=None):
+    def __init__(self, session, seeker, searchSettings, titleList=None, resetSearchParams=True, enabledList=True):
         ratio = getSkinScale()
         xOffset = 10
         desktopSize = getDesktopSize()
@@ -5640,6 +5065,7 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
         blueKeyPos = (xOffset * ratio, windowSize[1] - blueKeySize[1] - (5 * ratio))
         blueKeyBarPos = (xOffset * ratio, windowSize[1] - blueKeyBarSize[1])
         configSize = (xFullSize, max(configItemHeight, blueKeyPos[1] - configPos[1] - (5 * ratio)))
+        helpWindowPos = (desktopSize[0] / 2 - 242 * ratio, windowPos[1] + windowSize[1] + 10 * ratio)  # number key help, below the window
 
         self.skin = """
             <screen position="%d,%d" size="%d,%d" >
@@ -5649,6 +5075,7 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
                 <widget name="config" position="%d,%d" size="%d,%d" font="Regular;%d" itemHeight="%d" scrollbarMode="showOnDemand" />
                 <widget source="key_blue" render="Label" position="%d,%d" size="%d,%d" halign="right" valign="center" font="Regular;%d" foregroundColor="#66BFFF" />
                 <eLabel position="%d,%d" size="%d,%d" backgroundColor="#0066FF" />
+                <widget name="HelpWindow" position="%d,%d" size="1,1" />
             </screen>""" % (
                     windowPos[0], windowPos[1], windowSize[0], windowSize[1],
                     sourceTitleInfoPos[0], sourceTitleInfoPos[1], sourceTitleInfoSize[0], sourceTitleInfoSize[1], sourceTitleInfoFont,
@@ -5656,10 +5083,14 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
                     separatorPos[0], separatorPos[1], separatorSize[0], separatorSize[1],
                     configPos[0], configPos[1], configSize[0], configSize[1], configFont, configItemHeight,
                     blueKeyPos[0], blueKeyPos[1], blueKeySize[0], blueKeySize[1], blueKeyFont,
-                    blueKeyBarPos[0], blueKeyBarPos[1], blueKeyBarSize[0], blueKeyBarSize[1]
+                    blueKeyBarPos[0], blueKeyBarPos[1], blueKeyBarSize[0], blueKeyBarSize[1],
+                    helpWindowPos[0], helpWindowPos[1]
                     )
         Screen.__init__(self, session)
-        ConfigListScreen.__init__(self, [], session=session)
+        ConfigListScreen.__init__(self, [], session=session, on_change=self.changed)
+        if "HelpWindow" not in self:  # created by ConfigListScreen in newer images
+            self["HelpWindow"] = Pixmap()
+            self["HelpWindow"].hide()
         self["config"] = MyConfigList([], session, enabledList)
         if self.handleInputHelpers not in self["config"].onSelectionChanged:
             self["config"].onSelectionChanged.append(self.handleInputHelpers)
@@ -5670,7 +5101,6 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
         self.sourceTitleList = titleList
         self.sourceTitle = titleList and titleList[0] or ""
         self.currentList = self.LIST_CONFIG
-        self.windowTitle = windowTitle
         if len(self.sourceTitleList) == 0:
             self['sourceTitleInfo'] = StaticText(_("Source title not provided"))
         else:
@@ -5726,18 +5156,12 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
             }, -2)
 
         self['suggestionActions'].setEnabled(False)
-        if resetSearchParams and titleList is not None:
+        if resetSearchParams:
             self.onLayoutFinish.append(self.detectSearchParams)
         self.onLayoutFinish.append(self.buildMenu)
-        self.onLayoutFinish.append(self.setWindowTitle)
         self.onLayoutFinish.append(self.saveAll)
         self.onClose.append(self.removeSuggestionWindows)
-
-    def setWindowTitle(self):
-        if self.windowTitle is not None:
-            self.setTitle(self.windowTitle)
-        else:
-            self.setTitle(_("Update Search params"))
+        self.setTitle(_("Update Search params"))
 
     def buildMenu(self):
         menuList = []
@@ -5750,7 +5174,6 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
             menuList.append(getConfigListEntry(_("Episode"), self.searchSettings.episode))
         menuList.append(getConfigListEntry(_("Provider"), self.searchSettings.provider))
         menuList.append(getConfigListEntry(_("Use File path"), self.searchSettings.useFilePath))
-        self["config"].list = menuList
         self["config"].setList(menuList)
 
     def detectSearchParams(self):
@@ -5760,11 +5183,7 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
     def toggleSourceTitle(self):
         if len(self.sourceTitleList) == 0:
             return
-        currIdx = self.sourceTitleList.index(self.sourceTitle)
-        if self.sourceTitle == self.sourceTitleList[-1]:
-            currIdx = 0
-        else:
-            currIdx += 1
+        currIdx = (self.sourceTitleList.index(self.sourceTitle) + 1) % len(self.sourceTitleList)
         self.sourceTitle = self.sourceTitleList[currIdx]
         self['sourceTitle'].text = self.sourceTitle
         self['sourceTitleInfo'].text = "%s [%d/%d]" % (_("Source title"), currIdx + 1, len(self.sourceTitleList))
@@ -5822,16 +5241,16 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
         self.switchToConfigList()
 
     def addToHistory(self):
-        history = self.searchSettings.history.value.split(',')
-        if history[0] == '':
-            del history[0]
-        if self.searchSettings.title.value in history:
-            history.remove(self.searchSettings.title.value)
-        history.insert(0, (self.searchSettings.title.value))
-        if len(history) == 30:
-            history.pop()
-        self.searchSettings.history.value = ",".join(history)
-        self.searchSettings.history.save()
+        title = " ".join(self.searchSettings.title.value.replace(',', ' ').split())  # the comma separates the entries
+        if title:
+            history = [title] + [x for x in self.searchSettings.history.value.split(',') if x and x != title]
+            self.searchSettings.history.value = ",".join(history[:30])
+            self.searchSettings.history.save()
+
+    def changed(self):
+        if self['config'].getCurrent()[1] == self.searchSettings.type:
+            self.searchParamsHelper.updateProviders()
+            self.buildMenu()
 
     def keySave(self):
         for x in self["config"].list:
@@ -5877,9 +5296,6 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
             self["config"].invalidateCurrent()
         elif self.currentList == self.LIST_CONFIG:
             ConfigListScreen.keyLeft(self)
-            if self['config'].getCurrent()[1] == self.searchSettings.type:
-                self.searchParamsHelper.updateProviders()
-                self.buildMenu()
 
     def keyRight(self):
         if not self['config'].enabled:
@@ -5889,9 +5305,6 @@ class SubsSearchParamsMenu(Screen, ConfigListScreen):
             self["config"].invalidateCurrent()
         elif self.currentList == self.LIST_CONFIG:
             ConfigListScreen.keyRight(self)
-            if self['config'].getCurrent()[1] == self.searchSettings.type:
-                self.searchParamsHelper.updateProviders()
-                self.buildMenu()
 
     def removeSuggestionWindows(self):
         if hasattr(self.searchSettings.title, 'suggestionsWindow'):
@@ -5912,24 +5325,22 @@ class SubsSearchProviderMenu(BaseMenuScreen):
         BaseMenuScreen.__init__(self, session, title)
         self.provider = provider
         self.testDeferred = None
-        self.testClosed = False
         module = getattr(provider, "module", None)
         if module is not None and hasattr(module, "test_credentials"):
             self["key_yellow"].setText(_("Test login"))
             self["testActions"] = ActionMap(["ColorActions"], {"yellow": self.testCredentials}, -2)
-            self.onClose.append(self.__onClose)
-
-    def __onClose(self):
-        self.testClosed = True  # the thread cannot be stopped, its result is ignored
 
     def buildMenu(self):
         settingsProvider = self.provider.settings_provider
         self["config"].setList(settingsProvider.getE2Settings())
 
     def testCredentials(self):
+        screenOpen = [True]
+        self.onClose.append(screenOpen.clear)  # the thread cannot be stopped, its result is ignored
+
         def done(message, is_error=False):
-            self.testDeferred = None
-            if not self.testClosed:
+            if screenOpen:
+                self.testDeferred = None
                 self.session.open(MessageBox, str(message), MessageBox.TYPE_ERROR if is_error else MessageBox.TYPE_INFO, timeout=10)
 
         def failed(failure):

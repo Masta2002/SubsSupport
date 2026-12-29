@@ -53,6 +53,3 @@ class WebVTTParser(SubRipParser):
         if match and match.group(1).lower() in HEX_COLORS:
             return HEX_COLORS[match.group(1).lower()][1:], 'default'
         return 'default', 'default'
-
-
-parserClass = WebVTTParser

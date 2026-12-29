@@ -19,6 +19,7 @@
 		<key id="KEY_REWIND" mapto="prevSubMinute" flags="b"/>
 		<key id="KEY_REWIND" mapto="prevSubManual" flags="l" />
 		<key id="KEY_FASTFORWARD" mapto="nextSubMinute" flags="b"/>
+		<key id="KEY_FASTFORWARD" mapto="nextSubManual" flags="l" />
 		<key id="KEY_NEXT" mapto="nextSubMinute" flags="b" />
 		<key id="KEY_NEXT" mapto="nextSubManual" flags="l" />
 		<key id="KEY_PAUSE" mapto="pauseSub" flags="m" />

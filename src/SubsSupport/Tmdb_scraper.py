@@ -1,22 +1,17 @@
-import random
 import re
 
 from bs4 import BeautifulSoup
 from twisted.internet.defer import DeferredList
 from twisted.internet.threads import deferToThread
 
-from . import _
+from . import _, __version__
 from .e2_utils import fetch
 
 DEBUG = False
 TMDB_URL = "https://www.themoviedb.org"
 
-user_agents = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Linux; Android 11; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Mobile Safari/537.36",
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 15_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.2 Mobile/15E148 Safari/604.1",
-]
+# TMDB answers a browser identity from a script with 403
+USER_AGENT = "SubsSupport/%s" % __version__
 
 
 def _log(msg, error=False):
@@ -26,7 +21,7 @@ def _log(msg, error=False):
 
 def build_headers():
     return {
-        "User-Agent": random.choice(user_agents),
+        "User-Agent": USER_AGENT,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
         "Accept-Language": "en-US,en;q=0.9,ar-EG;q=0.8,ar;q=0.7",
         "Referer": TMDB_URL,
@@ -136,7 +131,7 @@ def parse_search(html):
 
 
 def parse_images(html, size):
-    """Image urls of one size from an images page (logos, backdrops, posters)."""
+    """Image urls of one size from an images page (logos, posters)."""
     section = html and BeautifulSoup(html, "html.parser").find("section", class_="panel user_images")
     if not section:
         return []
@@ -189,7 +184,7 @@ def parse_cast(html):
 
 
 def parse_details(pages):
-    """Details from the fetched pages: main, logos, backdrops, posters, trailers, cast (None when missing)."""
+    """Details from the fetched pages: main, logos, posters, trailers, cast (None when missing)."""
     if not pages[0]:
         return None
     soup = BeautifulSoup(pages[0], "html.parser")
@@ -221,14 +216,14 @@ def parse_details(pages):
         if poster and poster.has_attr("src"):
             details["poster_url"] = poster["src"]
 
-        for (key, size), html in zip(IMAGE_KINDS, pages[1:4]):
+        for (key, size), html in zip(IMAGE_KINDS, pages[1:3]):
             images = parse_images(html, size)
             if images:
                 details[key] = images
-        trailers = parse_trailers(pages[4])
+        trailers = parse_trailers(pages[3])
         if trailers:
             details["trailers"] = trailers
-        cast = parse_cast(pages[5])
+        cast = parse_cast(pages[4])
         if cast:
             details["cast"] = cast
 
@@ -248,7 +243,7 @@ def parse_details(pages):
 
 
 # details key, image size and page of the images sections
-IMAGE_KINDS = (("logo_urls", "w500"), ("backdrop_urls", "w500_and_h282_face"), ("additional_poster_urls", "w220_and_h330_face"))
+IMAGE_KINDS = (("logo_urls", "w500"), ("additional_poster_urls", "w220_and_h330_face"))
 
 
 def _fetch(url, params=None):
@@ -265,7 +260,7 @@ def search_movies(title):
 
 def movie_details(movie_url):
     """Deferred firing with the details of a movie/tv page (None when the page is not available)."""
-    urls = [movie_url, movie_url + "/images/logos", movie_url + "/images/backdrops", movie_url + "/images/posters",
+    urls = [movie_url, movie_url + "/images/logos", movie_url + "/images/posters",
             movie_url + "/videos?active_nav_item=Trailers", movie_url + "/cast"]
     d = DeferredList([_fetch(url) for url in urls], consumeErrors=True)
     return d.addCallback(lambda results: deferToThread(parse_details, [html if ok else None for ok, html in results]))

@@ -1,8 +1,3 @@
-'''
-Created on Feb 10, 2014
-
-@author: marko
-'''
 from importlib import import_module
 import os
 
@@ -98,24 +93,9 @@ class XBMCSubtitlesAdapter(BaseSeeker):
         else:
             sub_folder = self.tmp_path
         self.module.settings_provider = self.settings_provider
-        # Standard output -
-        # True if the file is packed as zip: addon will automatically unpack it.
-        # language of subtitles,
-        # Name of subtitles file if not packed (or if we unpacked it ourselves)
-        # return False, language, subs_file
+        # returns False, language, path of the saved file (archives are detected and unpacked by SubsSeeker)
         compressed, language, filepath = self.module.download_subtitles(subtitles_list, pos, zip_subs, tmp_sub_dir, sub_folder, session_id)
-        if compressed is not False:
-            if compressed is True or compressed == "":
-                compressed = "zip"
-            else:
-                compressed = filepath
-            if not os.path.isfile(filepath):
-                filepath = zip_subs
-        else:
-            if isinstance(sub_folder, bytes):
-                sub_folder = sub_folder.decode()
-            filepath = os.path.join(sub_folder, filepath)
-        return compressed, language, filepath
+        return compressed, language, os.path.join(sub_folder, filepath)
 
     def close(self):
         try:

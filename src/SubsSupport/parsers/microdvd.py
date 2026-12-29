@@ -1,5 +1,4 @@
 import re
-import traceback
 from .baseparser import BaseParser, ParseError, HEX_COLORS
 
 
@@ -10,82 +9,41 @@ class MicroDVDParser(BaseParser):
     def _removeTags(self, text):
         return re.sub(r'\{[^\}]*\}', '', text)
 
-    #{0}{25}{c:$BBGGRR}Hello!
+    # {0}{25}{c:$BBGGRR}Hello!, {C:..} is for all rows
     def _getColor(self, text, color):
-        newColor = color
-        colorMatch = re.search(r'\{c\:([^\}]+)', text)
-        if color:
-            if colorMatch:
-                colortext = colorMatch.group(1)
-                colorbgrMatch = re.search(r"\$([0-9,a-f,A-F]{6})", colortext)
-                if colorbgrMatch:
-                    colorbgr = colorbgrMatch.group(1)
-                    color = newColor = colorbgr[4:6] + colorbgr[2:4] + colorbgr[:2]
-                else:
-                    try:
-                        color = newColor = HEX_COLORS[colortext.lower()][1:]
-                    except KeyError:
-                        pass
+        newColor = color or 'default'
+        match = re.search(r'\{([cC]):([^\}]+)', text)
+        if not match:
+            return newColor, newColor
+        bgr = re.search(r'\$([0-9a-fA-F]{6})', match.group(2))
+        if bgr:
+            color = bgr.group(1)[4:6] + bgr.group(1)[2:4] + bgr.group(1)[:2]
         else:
-            if colorMatch:
-                colortext = colorMatch.group(1)
-                colorbgrMatch = re.search(r"\$([0-9,a-f,A-F]{6})", colortext)
-                if colorbgrMatch:
-                    colorbgr = colorbgrMatch.group(1)
-                    color = colorbgr[4:6] + colorbgr[2:4] + colorbgr[:2]
-                else:
-                    try:
-                        color = HEX_COLORS[colortext.lower()][1:]
-                    except KeyError:
-                        color = 'default'
-            else:
-                color = 'default'
-        return color, newColor
+            color = HEX_COLORS.get(match.group(2).lower(), '#' + newColor)[1:]
+        return color, color if match.group(1) == 'C' else newColor
 
-    #{0}{25}{y:i}Hello!
+    # {0}{25}{y:i}Hello!, {Y:i} is for all rows
     def _getStyle(self, text, style):
-        newStyle = style
-        styleMatch = re.search(r'\{y\:(?P<style>[ibus])\}', text)
-        if style:
-            if styleMatch:
-                if styleMatch.group('style') == 'b':
-                    style = newStyle = 'bold'
-                elif styleMatch.group('style') == 'i':
-                    style = newStyle = 'italic'
-                elif styleMatch.group('style') == 'u':
-                    style = newStyle = 'underline'
-        else:
-            if styleMatch:
-                if styleMatch.group('style') == 'b':
-                    style = 'bold'
-                elif styleMatch.group('style') == 'i':
-                    style = 'italic'
-                elif styleMatch.group('style') == 'u':
-                    style = 'underline'
-                else:
-                    style = 'regular'
-            else:
-                style = 'regular'
-        return style, newStyle
+        newStyle = style or 'regular'
+        match = re.search(r'\{([yY]):([ibus])', text)
+        if not match:
+            return newStyle, newStyle
+        style = {'i': 'italic', 'b': 'bold'}.get(match.group(2), 'regular')  # no underlined or striked font
+        return style, style if match.group(1) == 'Y' else newStyle
 
     def _parse(self, text, fps):
         subs = []
-        idx = 0
-        if fps is None:
-            raise ParseError("cannot parse, FPS not provided")
-
-        for m in re.finditer(r"\{(\d+)\}\{(\d+)\}(.*)", text):
+        for idx, m in enumerate(re.finditer(r"\{(\d+)\}\{(\d+)\}(.*)", text)):
             if m.group(1) == m.group(2) and re.match(r'^\s*\d+([.,]\d+)?\s*$', m.group(3)):
-                continue  # {1}{1}23.976 fps header
+                # {1}{1}23.976 header, only without the fps of the video: a sped up video (23.976 -> 25) still has the same frames
+                fps = fps or float(m.group(3).replace(',', '.'))
+                continue
+            if not fps:
+                raise ParseError("cannot parse, FPS not provided")
             try:
-                startTime = float(int(m.group(1)) / float(fps)) * 1000
-                endTime = float(int(m.group(2)) / float(fps)) * 1000
-                text = '\n'.join(m.group(3).split('|'))
-                subs.append(self.createSub(text, startTime, endTime))
+                startTime = int(m.group(1)) / float(fps) * 1000
+                endTime = int(m.group(2)) / float(fps) * 1000
+                subs.append(self.createSub(m.group(3).replace('|', '\n'), startTime, endTime))
             except Exception as e:
-                traceback.print_exc()
-                raise ParseError(str(e) + ', subtitle_index: %d' % idx)
+                raise ParseError(str(e) + ', subtitle_index: %d' % idx) from e
         return subs
-
-
-parserClass = MicroDVDParser

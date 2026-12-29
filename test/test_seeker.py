@@ -9,7 +9,7 @@ test = os.path.dirname(os.path.realpath(__file__))
 LIVE = os.environ.get('SUBSSUPPORT_LIVE')  # tests against the real sites only when set
 sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 
-from seekers.seeker import BaseSeeker, SubtitlesSearchError, SubtitlesErrors
+from seekers.seeker import BaseSeeker, SettingsProvider, SubtitlesSearchError, SubtitlesErrors
 from seek import SubsSeeker
 
 
@@ -98,6 +98,17 @@ class NotArchiveDownloadSeeker(BaseSeeker):
 
     def _download(self, subtitles, selected_subtitle, path):
         return False, 'Czech', self.subpath
+
+
+class TestSettingsProvider(unittest.TestCase):
+
+    def test_defaults_stay_unchanged(self):
+        defaults = {'key': {'label': 'API key', 'type': 'text', 'default': ''}}
+        provider = SettingsProvider(defaults, {'key': 'abc'})
+        provider.setSetting('key', 'def')
+        self.assertEqual(provider.getSetting('key'), 'def')
+        self.assertEqual(defaults['key']['label'], 'API key')
+        self.assertEqual(SettingsProvider(defaults).getSetting('key'), '')
 
 
 class TestErrorSeeker(unittest.TestCase):

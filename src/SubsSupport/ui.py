@@ -4,7 +4,7 @@ from Components.Sources.List import List
 from Components.Sources.StaticText import StaticText
 from Screens.LocationBox import LocationBox
 from Screens.Screen import Screen
-from Screens.Setup import Setup
+from Screens.Setup import Setup, setupDom
 
 from . import PluginLanguageDomain, _, __version__
 from .settings import ConfigFinalText
@@ -28,6 +28,12 @@ class SubsSupportSetup(Setup):
 				for i, x in enumerate((self.searchSettings.lang1, self.searchSettings.lang2, self.searchSettings.lang3), 1)
 			]
 		Setup.createSetup(self, appendItems=appendItems, prependItems=prependItems)
+
+	def addItem(self, element, *args, **kwargs):
+		Setup.addItem(self, element, *args, **kwargs)
+		data = element.get("data")
+		if data and self.list and isinstance(self.list[-1][0], str) and "%s" in self.list[-1][0]:  # OpenViX does not know the attribute "data".
+			self.list[-1] = tuple(x.replace("%s", data) if isinstance(x, str) else x for x in self.list[-1])
 
 	def keySelect(self):
 		item = self.getCurrentItem()
@@ -155,6 +161,7 @@ class SubsSupportSettings(Screen):
 			from .about import SubsSupportAbout  # Loaded when it is opened.
 			self.session.open(SubsSupportAbout)
 		elif selection == "embedded":
-			self.session.open(Setup, "Subtitle")
+			keys = [x.get("key") for x in setupDom().findall("setup")]
+			self.session.open(Setup, "Subtitle" if "Subtitle" in keys else "subtitlesetup")  # The second one is the key of OpenViX.
 		else:
 			self.session.open(SubsSupportSetup, selection, self.searchSettings if selection == "SubsSupportSearch" else None)

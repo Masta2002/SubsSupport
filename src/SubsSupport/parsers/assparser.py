@@ -69,6 +69,3 @@ class AssParser(BaseParser):
         if re.search(r'\{[^}]*\\(?:1?c[\\}]|r)', text):
             return color, ''
         return color, color
-
-
-parserClass = AssParser

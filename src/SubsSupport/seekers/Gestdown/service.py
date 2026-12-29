@@ -19,8 +19,8 @@ GESTDOWN_LANGS = {"es": ("es", "es-ES", "es-419")}
 settings_provider = None
 
 
-def _get(path, timeout=API_TIMEOUT):
-    response = requests.get(API_URL + path, headers={"User-Agent": get_api_user_agent()}, timeout=timeout)
+def _get(path, timeout=None):
+    response = requests.get(API_URL + path, headers={"User-Agent": get_api_user_agent()}, timeout=timeout or API_TIMEOUT)
     if response.status_code == 429:
         raise SubtitlesDownloadError(SubtitlesErrors.UNKNOWN_ERROR, _("Gestdown: too many requests, try again in a minute"))
     return response

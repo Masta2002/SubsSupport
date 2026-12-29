@@ -17,7 +17,7 @@ class SubViewerParser(BaseParser):
     _BLOCK_RE = re.compile(
         r'(?ms)^\s*'
         r'(\d{1,2}):(\d{2}):(\d{2})[\.,](\d{1,3})\s*,\s*'
-        r'(\d{1,2}):(\d{2}):(\d{2})[\.,](\d{1,3})\s*\r?\n'
+        r'(\d{1,2}):(\d{2}):(\d{2})[\.,](\d{1,3})[ \t]*\r?\n'
         r'(.*?)'
         r'(?=\r?\n\s*\r?\n|\Z)'
     )
@@ -53,6 +53,3 @@ class SubViewerParser(BaseParser):
         else:
             millis = int(fraction[:3])
         return ((int(hours) * 3600 + int(minutes) * 60 + int(seconds)) * 1000) + millis
-
-
-parserClass = SubViewerParser
