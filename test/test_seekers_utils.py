@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 test = os.path.dirname(os.path.realpath(__file__))
-sys.path.append(os.path.join(test, '..', 'plugin'))
+sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 
 from seekers import utilities as u  # noqa: E402
 from seekers.LocalDrive import service as localdrive  # noqa: E402
@@ -94,7 +94,7 @@ class TestLanguages(unittest.TestCase):
         self.assertEqual(u.languageTranslate('spa', 3, 0), 'Spanish')
 
     def test_flags(self):
-        flags = os.path.join(test, '..', 'plugin', 'img', 'countries')
+        flags = os.path.join(test, '..', 'src', 'SubsSupport', 'img', 'countries')
         for code in list(u.allLang()) + list(u.LANG_COUNTRY):
             country = u.langToCountry(code)
             self.assertTrue(os.path.isfile(os.path.join(flags, country + '.png')), '%s -> %s' % (code, country))

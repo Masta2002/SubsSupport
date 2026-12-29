@@ -4,7 +4,7 @@ import types
 import unittest
 from unittest import mock
 test = os.path.dirname(os.path.realpath(__file__))
-sys.path.append(os.path.join(test, '..', 'plugin'))
+sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 from utils import decode
 
 SUBS_PATH = os.path.join(test, 'subfiles')

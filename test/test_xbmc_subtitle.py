@@ -11,7 +11,7 @@ from configparser import RawConfigParser
 
 test = os.path.dirname(os.path.realpath(__file__))
 LIVE = os.environ.get('SUBSSUPPORT_LIVE')  # tests against the real sites only when set
-sys.path.append(os.path.join(test, '..', 'plugin'))
+sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 
 MOVIE_PATH = os.path.join(test, 'moviefiles')
 

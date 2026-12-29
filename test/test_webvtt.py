@@ -7,7 +7,7 @@ import unittest
 
 test = os.path.dirname(os.path.realpath(__file__))
 plugin = types.ModuleType('SubsSupport')
-plugin.__path__ = [os.path.join(test, '..', 'plugin')]
+plugin.__path__ = [os.path.join(test, '..', 'src', 'SubsSupport')]
 sys.modules['SubsSupport'] = plugin
 
 from SubsSupport.parsers import SubRipParser, SubViewerParser, MicroDVDParser, AssParser, WebVTTParser

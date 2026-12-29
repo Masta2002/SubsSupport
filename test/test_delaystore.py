@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 test = os.path.dirname(os.path.realpath(__file__))
-sys.path.append(os.path.join(test, '..', 'plugin'))
+sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 from utils import ChannelDelayStore  # noqa: E402
 
 CHANNEL = '1:0:19:283D:3FB:1:C00000:0:0:0:'

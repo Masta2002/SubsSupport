@@ -8,7 +8,7 @@ from urllib.error import URLError
 
 test = os.path.dirname(os.path.realpath(__file__))
 LIVE = os.environ.get('SUBSSUPPORT_LIVE')  # tests against the real sites only when set
-sys.path.append(os.path.join(test, '..', 'plugin'))
+sys.path.append(os.path.join(test, '..', 'src', 'SubsSupport'))
 
 from seekers.seeker import BaseSeeker, SubtitlesSearchError, SubtitlesDownloadError, SubtitlesErrors
 from seek import SubsSeeker
