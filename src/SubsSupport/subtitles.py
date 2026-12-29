@@ -1372,26 +1372,27 @@ class SubtitlesWidget(GUIComponent):
 
 
 class SubsScreen(Screen):
+
+    @staticmethod
+    def getFonts(fontSettings):
+        fontSize = int(fontSettings.size.value)
+        fonts = {}
+        for name in ("regular", "italic", "bold"):
+            style = getattr(fontSettings, name)
+            own = name == "regular" or fontSettings.ownStyles.value
+            look = style if own else fontSettings.regular  # color and transparency
+            fonts[name] = {
+                'gfont': (gFont(style.type.value if own else style.type.default, fontSize), fontSize),
+                'color': look.alpha.value + look.color.value
+            }
+        return fonts
+
     def __init__(self, session, externalSettings):
         self.subShown = False
         self.__shadowType = 'border'
         self.__eLabelHasBorderParams = False
         self.externalSettings = externalSettings
-        fontSize = int(externalSettings.font.size.getValue())
-        self.font = {
-            "regular": {
-                'gfont': (gFont(externalSettings.font.regular.type.value, fontSize), fontSize),
-                'color': externalSettings.font.regular.alpha.value + externalSettings.font.regular.color.value
-            },
-            "italic": {
-                'gfont': (gFont(externalSettings.font.italic.type.value, fontSize), fontSize),
-                'color': externalSettings.font.italic.alpha.value + externalSettings.font.italic.color.value
-            },
-            "bold": {
-                'gfont': (gFont(externalSettings.font.bold.type.value, fontSize), fontSize),
-                'color': externalSettings.font.bold.alpha.value + externalSettings.font.bold.color.value
-            }
-        }
+        self.font = self.getFonts(externalSettings.font)
         self.selectedFont = "regular"
         self.currentColor = externalSettings.font.regular.color.value
         self.skin = """
@@ -1473,27 +1474,12 @@ class SubsScreen(Screen):
         if not backgroundEnabled:
             backgroundAlpha = "ff"
             backgroundColor = "ffffff"
-        fontSize = int(self.externalSettings.font.size.getValue())
         position = int(self.externalSettings.position.getValue())
 
         self.setPosition(position)
         self.setShadow(shadowType, shadowColor, shadowSize, shadowXOffset, shadowYOffset)
         self.setBackground(backgroundType, backgroundAlpha, backgroundColor, backgroundXOffset, backgroundYOffset, backgroundHeight)
-        externalSettings = self.externalSettings
-        self.setFonts({
-            "regular": {
-                'gfont': (gFont(externalSettings.font.regular.type.value, fontSize), fontSize),
-                'color': externalSettings.font.regular.alpha.value + externalSettings.font.regular.color.value
-            },
-            "italic": {
-                'gfont': (gFont(externalSettings.font.italic.type.value, fontSize), fontSize),
-                'color': externalSettings.font.italic.alpha.value + externalSettings.font.italic.color.value
-            },
-            "bold": {
-                'gfont': (gFont(externalSettings.font.bold.type.value, fontSize), fontSize),
-                'color': externalSettings.font.bold.alpha.value + externalSettings.font.bold.color.value
-            }
-        })
+        self.setFonts(self.getFonts(self.externalSettings.font))
         if self.subsList and _get_translate_target(self.externalSettings) != self.translator.languages:
             self.prefetchTranslation(self.subsList)
 
@@ -2253,12 +2239,14 @@ class SubsSetupExternal(BaseMenuScreen):
         configList.append(getConfigListEntry(_("Font type (Regular)"), externalSettings.font.regular.type))
         configList.append(getConfigListEntry(_("Font color (Regular)"), externalSettings.font.regular.color))
         configList.append(getConfigListEntry(_("Font transparency (Regular)"), externalSettings.font.regular.alpha))
-        configList.append(getConfigListEntry(_("Font type (Italic)"), externalSettings.font.italic.type))
-        configList.append(getConfigListEntry(_("Font color (Italic)"), externalSettings.font.italic.color))
-        configList.append(getConfigListEntry(_("Font transparency (Italic)"), externalSettings.font.italic.alpha))
-        configList.append(getConfigListEntry(_("Font type (Bold)"), externalSettings.font.bold.type))
-        configList.append(getConfigListEntry(_("Font color (Bold)"), externalSettings.font.bold.color))
-        configList.append(getConfigListEntry(_("Font transparency (Bold)"), externalSettings.font.bold.alpha))
+        configList.append(getConfigListEntry(_("Set italic and bold separately"), externalSettings.font.ownStyles))
+        if externalSettings.font.ownStyles.value:
+            configList.append(getConfigListEntry(_("Font type (Italic)"), externalSettings.font.italic.type))
+            configList.append(getConfigListEntry(_("Font color (Italic)"), externalSettings.font.italic.color))
+            configList.append(getConfigListEntry(_("Font transparency (Italic)"), externalSettings.font.italic.alpha))
+            configList.append(getConfigListEntry(_("Font type (Bold)"), externalSettings.font.bold.type))
+            configList.append(getConfigListEntry(_("Font color (Bold)"), externalSettings.font.bold.color))
+            configList.append(getConfigListEntry(_("Font transparency (Bold)"), externalSettings.font.bold.alpha))
         configList.append(getConfigListEntry(_("Font size"), externalSettings.font.size))
         configList.append(getConfigListEntry(_("Position"), externalSettings.position))
         configList.append(getConfigListEntry(_("Shadow"), externalSettings.shadow.enabled))
@@ -3136,7 +3124,7 @@ class SubsDownloadedSelection(Screen):
             <convert type="TemplatedMultiContent">
                 {"templates":
                     {"default": (50, [
-                        MultiContentEntryPixmapAlphaBlend(pos = (0, 15),   size = (24, 24), png=0), # key,
+                        MultiContentEntryPixmapAlphaBlend(pos = (0, 15),   size = (24, 24), png=0, flags=BT_SCALE), # key,
                         MultiContentEntryText(pos = (30, 0),   size = (325, 50),  font = 0, flags = RT_HALIGN_CENTER|RT_VALIGN_CENTER|RT_WRAP, text=1, color=0xFF000004), # name,
                         MultiContentEntryText(pos = (375, 0),  size = (165, 50),  font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 2, color=0xFF000004), # provider,
                         MultiContentEntryText(pos = (520, 0), size = (170, 50), font = 0, flags = RT_HALIGN_LEFT|RT_VALIGN_CENTER,  text = 3, color=0xFF000004), # date,
@@ -4465,11 +4453,11 @@ class SubsSearch(Screen):
             <convert type="TemplatedMultiContent">
                 {"templates":
                     {"default": (23, [
-                        MultiContentEntryPixmapAlphaBlend(pos = (0, 0),   size = (24, 24), png=0), # key,
+                        MultiContentEntryPixmapAlphaBlend(pos = (0, 0),   size = (24, 24), png=0, flags=BT_SCALE), # key,
                         MultiContentEntryText(pos = (30, 0),   size = (100, 25),  font = 0, flags = RT_HALIGN_LEFT,  text = 1), # language,
                         MultiContentEntryText(pos = (140, 0),  size = (335, 25),  font = 0, flags = RT_HALIGN_LEFT,  text = 2), # filename,
                         MultiContentEntryText(pos = (500, 0), size = (135, 25), font = 0, flags = RT_HALIGN_LEFT,  text = 3), # size,
-                        MultiContentEntryPixmapAlphaBlend(pos = (645, 0),   size = (24, 24), png=4), # syncPng,
+                        MultiContentEntryPixmapAlphaBlend(pos = (645, 0),   size = (24, 24), png=4, flags=BT_SCALE), # syncPng,
                     ], True, "showOnDemand"),
                     },
                 "fonts": [gFont("Regular", 18), gFont("Regular", 16)],

@@ -22,7 +22,7 @@ Improved subtitle support for Enigma2: searches, downloads, shows and syncs subt
 - **Look:** fonts, colours, background, shadow and position; delay, FPS and encoding are remembered per video
 - **Machine translation** of the subtitle lines (optional, off by default)
 
-The plugin has three entries in the plugin menu and in the extensions menu: *SubsSupport downloader*, *SubsSupport DVB player* and *SubsSupport settings*. Searches run in a separate process, so the GUI never blocks.
+The plugin has one entry *SubsSupport* in the plugin menu and in the extensions menu, it opens a window with *SubsSupport downloader*, *SubsSupport DVB player* and *SubsSupport settings*. The general settings switch to one entry for each of them and choose what the extensions menu shows. All of them can be assigned to a key of the remote control. Searches run in a separate process, so the GUI never blocks.
 
 Package: `enigma2-plugin-extensions-subssupport`
 
@@ -115,7 +115,7 @@ Package: `enigma2-plugin-extensions-subssupport`
 | Subtitlesmora | movies, some episodes (ar) | - |
 | LocalDrive | subtitles in the search path and next to the video | - |
 
-API keys and logins are entered in the downloader: BLUE (Settings) > provider settings. YELLOW there tests the login.
+API keys and logins are entered in *SubsSupport settings* > *Providers* or in the downloader: BLUE (Settings) > provider settings. YELLOW there tests the login.
 
 ---
 

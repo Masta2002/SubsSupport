@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SubsSupport _ enigma2-plugin by mx3L\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 12:00+0100\n"
+"POT-Creation-Date: 2026-12-29 13:23+0100\n"
 "PO-Revision-Date: 2018-12-31 16:02+0100\n"
 "Last-Translator: Petas\n"
 "Language-Team: OpenSPA <openspa.info>\n"
@@ -55,6 +55,9 @@ msgstr ""
 msgid "ASS file"
 msgstr ""
 
+msgid "About SubsSupport"
+msgstr ""
+
 msgid "Add subtitle's language to filename"
 msgstr "Añadir el idioma de subt. al nombre de archivo"
 
@@ -77,6 +80,9 @@ msgstr "Preguntar siempre antes de sobreescribir los subtitulos"
 msgid "Anonymous login OK (no username/password set), downloads come from the website and are limited"
 msgstr ""
 
+msgid "Appearance"
+msgstr ""
+
 msgid "Append language to filename"
 msgstr "Añadir el idioma al nombre"
 
@@ -94,6 +100,9 @@ msgstr ""
 
 msgid "Ask on remove action"
 msgstr "Preguntar cuando se elimine"
+
+msgid "Author"
+msgstr ""
 
 msgid "Auto detect"
 msgstr ""
@@ -221,6 +230,9 @@ msgstr ""
 msgid "Color"
 msgstr "Color"
 
+msgid "Contributors"
+msgstr ""
+
 msgid "Controls:"
 msgstr ""
 
@@ -238,9 +250,6 @@ msgstr "Subtítulos actuales"
 
 msgid "Czech"
 msgstr ""
-
-msgid "DVB player settings"
-msgstr "Ajustes reproductor DVB"
 
 msgid "Danish"
 msgstr ""
@@ -388,10 +397,6 @@ msgstr "Ajustes de subtítulos externos"
 msgid "External settings not provided!"
 msgstr ""
 
-#, fuzzy
-msgid "External subtitles settings"
-msgstr "Ajustes de subtítulos externos"
-
 msgid "External subtitles style (live)"
 msgstr ""
 
@@ -502,6 +507,9 @@ msgstr ""
 msgid "Indonesian"
 msgstr ""
 
+msgid "Info"
+msgstr ""
+
 msgid "Invalid captcha text"
 msgstr ""
 
@@ -530,6 +538,9 @@ msgid "Language selection"
 msgstr "Selección de idioma"
 
 msgid "Latvian"
+msgstr ""
+
+msgid "License"
 msgstr ""
 
 msgid "Line by line"
@@ -649,6 +660,15 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
+msgid "Off: italic and bold text has the color and transparency of the regular text."
+msgstr ""
+
+msgid "On: one SubsSupport entry opens a window with downloader, DVB player and settings. Off: each of them has its own entry in the plugin menu."
+msgstr ""
+
+msgid "One common menu entry"
+msgstr ""
+
 msgid "OpenSubtitles"
 msgstr ""
 
@@ -721,6 +741,9 @@ msgstr "Pausar el vídeo al abrir el menú de subtítulos"
 msgid "Persian"
 msgstr ""
 
+msgid "Playback and sync"
+msgstr ""
+
 msgid "Player delay"
 msgstr "Retardo del reproductor"
 
@@ -753,6 +776,9 @@ msgstr "Idioma de subtítulos preferido"
 
 msgid "Press OK to Stop"
 msgstr "Pulse OK para parar"
+
+msgid "Press OK to choose the language."
+msgstr ""
 
 msgid "Press OK to select subtitle line"
 msgstr ""
@@ -894,17 +920,23 @@ msgstr "Buscar"
 msgid "Search Path"
 msgstr ""
 
-msgid "Search on TMDB"
+msgid "Search and download"
 msgstr ""
 
-msgid "Search settings"
-msgstr "Ajustes de búsqueda"
+msgid "Search on TMDB"
+msgstr ""
 
 msgid "Search subtitles"
 msgstr "Buscar subtítulos"
 
 #, python-format
 msgid "Search subtitles with %s."
+msgstr ""
+
+msgid "Search, download and show subtitles"
+msgstr ""
+
+msgid "Searches, downloads and shows subtitles for movies, series, live TV and recordings."
 msgstr ""
 
 msgid "Searching TMDB..."
@@ -920,6 +952,9 @@ msgid "Select current subtitle line"
 msgstr ""
 
 msgid "Serbian"
+msgstr ""
+
+msgid "Set italic and bold separately"
 msgstr ""
 
 msgid "Settings"
@@ -946,8 +981,20 @@ msgstr "Tamaño de la sombra"
 msgid "Shadow type"
 msgstr "Tipo de sombra"
 
+msgid "Show DVB player in the extensions menu"
+msgstr ""
+
+msgid "Show SubsSupport in the extensions menu"
+msgstr ""
+
+msgid "Show downloader in the extensions menu"
+msgstr ""
+
 msgid "Show expert settings"
 msgstr "Mostrar ajustes avanzados"
+
+msgid "Show settings in the extensions menu"
+msgstr ""
 
 msgid "Slovak"
 msgstr ""
@@ -965,6 +1012,9 @@ msgstr ""
 
 msgid "Sort subtitles list by"
 msgstr "Ordenar lista subtítulos por"
+
+msgid "Source code"
+msgstr ""
 
 msgid "Source title"
 msgstr "Fuente del título"
@@ -1017,16 +1067,28 @@ msgstr ""
 msgid "SubSource requires an API key"
 msgstr ""
 
-msgid "SubsSupport"
-msgstr ""
-
 msgid "SubsSupport DVB player"
 msgstr "Reproductor SubsSupport DVB"
+
+msgid "SubsSupport appearance"
+msgstr ""
+
+msgid "SubsSupport clean up"
+msgstr ""
 
 msgid "SubsSupport downloader"
 msgstr "Descarga SubsSupport"
 
+msgid "SubsSupport general settings"
+msgstr ""
+
+msgid "SubsSupport playback and sync"
+msgstr ""
+
 msgid "SubsSupport providers"
+msgstr ""
+
+msgid "SubsSupport search and download"
 msgstr ""
 
 msgid "SubsSupport settings"
@@ -1243,6 +1305,9 @@ msgid "VIP member"
 msgstr ""
 
 msgid "VOB file"
+msgstr ""
+
+msgid "Version"
 msgstr ""
 
 msgid "Video filename"

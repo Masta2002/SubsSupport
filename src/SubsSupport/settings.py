@@ -499,6 +499,12 @@ TRANSLATE_LANGUAGE_CHOICES = [
 ]
 
 config.plugins.subsSupport = ConfigSubsection()
+config.plugins.subsSupport.extensions = ConfigSubsection()  # the entries in the plugin menu and the extensions menu
+config.plugins.subsSupport.extensions.combined = ConfigYesNo(default=True)
+config.plugins.subsSupport.extensions.common = ConfigYesNo(default=True)
+config.plugins.subsSupport.extensions.settings = ConfigYesNo(default=True)
+config.plugins.subsSupport.extensions.downloader = ConfigYesNo(default=True)
+config.plugins.subsSupport.extensions.player = ConfigYesNo(default=True)
 config.plugins.subsSupport.dvb = ConfigSubsection()
 config.plugins.subsSupport.dvb.autoSync = ConfigOnOff(default=True)
 config.plugins.subsSupport.dvb.fpsDriftEnable = ConfigOnOff(default=False)
@@ -533,6 +539,15 @@ def initExternalSettings(configsubsection):
 	configsubsection.font.bold.alpha = ConfigSelection(default="00", choices=alphaChoiceList)
 	configsubsection.font.bold.color = ConfigSelection(default="ffff00", choices=colorChoiceList)
 	configsubsection.font.size = ConfigSelection(default="75", choices=fontSizeChoiceList)
+	configsubsection.font.ownStyles = ConfigYesNo(default=False)
+	configsubsection.font.ownStyles.save_forced = True
+	if configsubsection.font.ownStyles.saved_value is None:  # First start with this option: keep the look of changed styles.
+		regular = configsubsection.font.regular
+		configsubsection.font.ownStyles.value = any(
+			x.type.value != x.type.default or x.color.value != regular.color.value or x.alpha.value != regular.alpha.value
+			for x in (configsubsection.font.italic, configsubsection.font.bold)
+		)
+		configsubsection.font.ownStyles.save()
 	configsubsection.shadow = ConfigSubsection()
 	configsubsection.shadow.enabled = ConfigOnOff(default=True)
 	configsubsection.shadow.type = ConfigSelection(default="border", choices=[("offset", _("offset")), ("border", _('border'))])
@@ -605,8 +620,8 @@ def initSearchSettings(configsubsection):
 	configsubsection.lang3 = ConfigFinalText(default=language.getLanguage()[:2])
 	configsubsection.timeout = ConfigSelection(default="10", choices=[(("%d" % i, "%d s" % i)) for i in range(5, 20)])
 	configsubsection.history = ConfigText(default="")
-	configsubsection.movieProvider = ConfigSelection(default="all", choices=[("all", _("All")), ])
-	configsubsection.tvshowProvider = ConfigSelection(default="all", choices=[("all", _("All")), ])
+	configsubsection.movieProvider = ConfigSelection(default="all", choices=[("all", _("All"))] + [(x.id, x.provider_name) for x in SUBTITLES_SEEKERS if getattr(x, "movie_search", True)])  # all of them, otherwise the saved one is lost
+	configsubsection.tvshowProvider = ConfigSelection(default="all", choices=[("all", _("All"))] + [(x.id, x.provider_name) for x in SUBTITLES_SEEKERS if getattr(x, "tvshow_search", True)])
 	configsubsection.manualSearch = ConfigYesNo(default=False)
 	configsubsection.defaultSort = ConfigSelection(default='lang', choices=[('lang', _("Language")), ('provider', _("Provider")), ('rank', _("Best match"))])
 	configsubsection.saveAs = ConfigSelection(default='video', choices=[('default', _("Default")), ('version', _("Release")), ('video', _("Video filename"))])

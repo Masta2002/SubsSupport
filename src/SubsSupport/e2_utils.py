@@ -155,7 +155,7 @@ class MyLanguageSelection(Screen):
             <convert type="TemplatedMultiContent">
                 {"template": [
                         MultiContentEntryText(pos = (80, 10), size = (200, 50), flags = RT_HALIGN_LEFT, text = 1), # index 1 is the language name,
-                        MultiContentEntryPixmap(pos = (10, 5), size = (60, 40), png = 2), # index 2 is the pixmap
+                        MultiContentEntryPixmap(pos = (10, 5), size = (60, 40), png = 2, flags = BT_SCALE | BT_KEEP_ASPECT_RATIO), # index 2 is the pixmap
                     ],
                  "fonts": [gFont("Regular", 20)],
                  "itemHeight": 50
@@ -176,7 +176,7 @@ class MyLanguageSelection(Screen):
             "ok": self.save,
             "cancel": self.cancel,
         }, -1)
-        self.updateList()
+        self.onLayoutFinish.append(self.updateList)  # openATV only scales the rows of a list which is set after the layout
         self.onLayoutFinish.append(self.selectActiveLanguage)
 
     def selectActiveLanguage(self):

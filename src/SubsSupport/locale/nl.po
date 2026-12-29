@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 12:00+0100\n"
+"POT-Creation-Date: 2026-12-29 13:23+0100\n"
 "PO-Revision-Date: 2020-10-02 15:59+0200\n"
 "Last-Translator: Frenske <voorzitter@openpli.org>\n"
 "Language-Team: \n"
@@ -59,6 +59,9 @@ msgstr ""
 msgid "ASS file"
 msgstr ""
 
+msgid "About SubsSupport"
+msgstr ""
+
 msgid "Add subtitle's language to filename"
 msgstr "Voeg de ondertiteltaal toe aan het bestand"
 
@@ -81,6 +84,9 @@ msgstr "Mogen de huidige ondertitels overschreven worden"
 msgid "Anonymous login OK (no username/password set), downloads come from the website and are limited"
 msgstr ""
 
+msgid "Appearance"
+msgstr ""
+
 msgid "Append language to filename"
 msgstr "Voeg de taal aan de bestandsnaam toe"
 
@@ -98,6 +104,9 @@ msgstr ""
 
 msgid "Ask on remove action"
 msgstr "Vraag om een verwijdering te bevestigen"
+
+msgid "Author"
+msgstr ""
 
 msgid "Auto detect"
 msgstr ""
@@ -225,6 +234,9 @@ msgstr ""
 msgid "Color"
 msgstr "Kleur"
 
+msgid "Contributors"
+msgstr ""
+
 msgid "Controls:"
 msgstr ""
 
@@ -242,9 +254,6 @@ msgstr "Huidig gekozen ondertitels"
 
 msgid "Czech"
 msgstr ""
-
-msgid "DVB player settings"
-msgstr "Instellingen DVD player"
 
 msgid "Danish"
 msgstr ""
@@ -392,9 +401,6 @@ msgstr "Instellingen externe Ondertitels"
 msgid "External settings not provided!"
 msgstr ""
 
-msgid "External subtitles settings"
-msgstr "Instellingen externe ondertitels"
-
 msgid "External subtitles style (live)"
 msgstr ""
 
@@ -505,6 +511,9 @@ msgstr ""
 msgid "Indonesian"
 msgstr ""
 
+msgid "Info"
+msgstr ""
+
 msgid "Invalid captcha text"
 msgstr ""
 
@@ -533,6 +542,9 @@ msgid "Language selection"
 msgstr "Taal selectie"
 
 msgid "Latvian"
+msgstr ""
+
+msgid "License"
 msgstr ""
 
 msgid "Line by line"
@@ -652,6 +664,15 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
+msgid "Off: italic and bold text has the color and transparency of the regular text."
+msgstr ""
+
+msgid "On: one SubsSupport entry opens a window with downloader, DVB player and settings. Off: each of them has its own entry in the plugin menu."
+msgstr ""
+
+msgid "One common menu entry"
+msgstr ""
+
 msgid "OpenSubtitles"
 msgstr ""
 
@@ -724,6 +745,9 @@ msgstr "Pauzeer de film bij het openen van het ondertitelmenu"
 msgid "Persian"
 msgstr ""
 
+msgid "Playback and sync"
+msgstr ""
+
 msgid "Player delay"
 msgstr "Vertraging van de speler"
 
@@ -756,6 +780,9 @@ msgstr "Voorkeurstaal ondertitels"
 
 msgid "Press OK to Stop"
 msgstr "Druk Ok om te stoppen"
+
+msgid "Press OK to choose the language."
+msgstr ""
 
 msgid "Press OK to select subtitle line"
 msgstr ""
@@ -897,17 +924,23 @@ msgstr "Zoeken"
 msgid "Search Path"
 msgstr ""
 
-msgid "Search on TMDB"
+msgid "Search and download"
 msgstr ""
 
-msgid "Search settings"
-msgstr "Zoekinstellingen"
+msgid "Search on TMDB"
+msgstr ""
 
 msgid "Search subtitles"
 msgstr "Zoek ondertitels"
 
 #, python-format
 msgid "Search subtitles with %s."
+msgstr ""
+
+msgid "Search, download and show subtitles"
+msgstr ""
+
+msgid "Searches, downloads and shows subtitles for movies, series, live TV and recordings."
 msgstr ""
 
 msgid "Searching TMDB..."
@@ -923,6 +956,9 @@ msgid "Select current subtitle line"
 msgstr ""
 
 msgid "Serbian"
+msgstr ""
+
+msgid "Set italic and bold separately"
 msgstr ""
 
 msgid "Settings"
@@ -949,8 +985,20 @@ msgstr "Schaduw, grootte"
 msgid "Shadow type"
 msgstr "Schaduw, type"
 
+msgid "Show DVB player in the extensions menu"
+msgstr ""
+
+msgid "Show SubsSupport in the extensions menu"
+msgstr ""
+
+msgid "Show downloader in the extensions menu"
+msgstr ""
+
 msgid "Show expert settings"
 msgstr "Toon de uitgebreide instellingen"
+
+msgid "Show settings in the extensions menu"
+msgstr ""
 
 msgid "Slovak"
 msgstr ""
@@ -968,6 +1016,9 @@ msgstr ""
 
 msgid "Sort subtitles list by"
 msgstr "Sorteer de list van ondertitels op"
+
+msgid "Source code"
+msgstr ""
 
 msgid "Source title"
 msgstr "Bron van de titel"
@@ -1020,16 +1071,28 @@ msgstr ""
 msgid "SubSource requires an API key"
 msgstr ""
 
-msgid "SubsSupport"
-msgstr ""
-
 msgid "SubsSupport DVB player"
 msgstr "SubsSupport DVD speler"
+
+msgid "SubsSupport appearance"
+msgstr ""
+
+msgid "SubsSupport clean up"
+msgstr ""
 
 msgid "SubsSupport downloader"
 msgstr "SubsSupport downloader"
 
+msgid "SubsSupport general settings"
+msgstr ""
+
+msgid "SubsSupport playback and sync"
+msgstr ""
+
 msgid "SubsSupport providers"
+msgstr ""
+
+msgid "SubsSupport search and download"
 msgstr ""
 
 msgid "SubsSupport settings"
@@ -1247,6 +1310,9 @@ msgid "VIP member"
 msgstr ""
 
 msgid "VOB file"
+msgstr ""
+
+msgid "Version"
 msgstr ""
 
 msgid "Video filename"

@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Enigma2 Arab translation for SubsSupport Plugin\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 12:00+0100\n"
+"POT-Creation-Date: 2026-12-29 13:23+0100\n"
 "PO-Revision-Date: 2018-11-09 18:31+0000\n"
 "Last-Translator: mosad <abo-mishal@hotmail.com>\n"
 "Language-Team: mosad\n"
@@ -54,6 +54,9 @@ msgstr ""
 msgid "ASS file"
 msgstr ""
 
+msgid "About SubsSupport"
+msgstr ""
+
 msgid "Add subtitle's language to filename"
 msgstr "إضافة لغة الترجمة إلى اسم الملف"
 
@@ -76,6 +79,9 @@ msgstr "السؤال دوماً قبل الكتابة فوق الترجمة ال
 msgid "Anonymous login OK (no username/password set), downloads come from the website and are limited"
 msgstr ""
 
+msgid "Appearance"
+msgstr ""
+
 msgid "Append language to filename"
 msgstr "إلحاق اسم ملف اللغة"
 
@@ -93,6 +99,9 @@ msgstr ""
 
 msgid "Ask on remove action"
 msgstr "اسأل عن إزالة الإجراءات"
+
+msgid "Author"
+msgstr ""
 
 msgid "Auto detect"
 msgstr ""
@@ -220,6 +229,9 @@ msgstr ""
 msgid "Color"
 msgstr "اللون"
 
+msgid "Contributors"
+msgstr ""
+
 msgid "Controls:"
 msgstr ""
 
@@ -237,9 +249,6 @@ msgstr "ملف الترجمة المختار حاليا"
 
 msgid "Czech"
 msgstr ""
-
-msgid "DVB player settings"
-msgstr "إعدادات مشغل الدفيبي"
 
 msgid "Danish"
 msgstr ""
@@ -387,9 +396,6 @@ msgstr "إعدادات الترجمة في الوسائط الخارجية"
 msgid "External settings not provided!"
 msgstr ""
 
-msgid "External subtitles settings"
-msgstr "إعدادات الترجمة في الوسائط الخارجية"
-
 msgid "External subtitles style (live)"
 msgstr ""
 
@@ -500,6 +506,9 @@ msgstr ""
 msgid "Indonesian"
 msgstr ""
 
+msgid "Info"
+msgstr ""
+
 msgid "Invalid captcha text"
 msgstr ""
 
@@ -528,6 +537,9 @@ msgid "Language selection"
 msgstr "إختيار اللغـة"
 
 msgid "Latvian"
+msgstr ""
+
+msgid "License"
 msgstr ""
 
 msgid "Line by line"
@@ -647,6 +659,15 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
+msgid "Off: italic and bold text has the color and transparency of the regular text."
+msgstr ""
+
+msgid "On: one SubsSupport entry opens a window with downloader, DVB player and settings. Off: each of them has its own entry in the plugin menu."
+msgstr ""
+
+msgid "One common menu entry"
+msgstr ""
+
 msgid "OpenSubtitles"
 msgstr ""
 
@@ -719,6 +740,9 @@ msgstr "إيقاف الفيديو مؤقتاً على فتح قائمة التر
 msgid "Persian"
 msgstr ""
 
+msgid "Playback and sync"
+msgstr ""
+
 msgid "Player delay"
 msgstr "تأخير المشغل"
 
@@ -751,6 +775,9 @@ msgstr "لغة الترجمة المفضلة"
 
 msgid "Press OK to Stop"
 msgstr "اضغط موافق لإيقاف"
+
+msgid "Press OK to choose the language."
+msgstr ""
 
 msgid "Press OK to select subtitle line"
 msgstr ""
@@ -892,17 +919,23 @@ msgstr "بحث"
 msgid "Search Path"
 msgstr ""
 
-msgid "Search on TMDB"
+msgid "Search and download"
 msgstr ""
 
-msgid "Search settings"
-msgstr "اعدادات البحث"
+msgid "Search on TMDB"
+msgstr ""
 
 msgid "Search subtitles"
 msgstr "البحث في ملفات الترجمة"
 
 #, python-format
 msgid "Search subtitles with %s."
+msgstr ""
+
+msgid "Search, download and show subtitles"
+msgstr ""
+
+msgid "Searches, downloads and shows subtitles for movies, series, live TV and recordings."
 msgstr ""
 
 msgid "Searching TMDB..."
@@ -918,6 +951,9 @@ msgid "Select current subtitle line"
 msgstr ""
 
 msgid "Serbian"
+msgstr ""
+
+msgid "Set italic and bold separately"
 msgstr ""
 
 msgid "Settings"
@@ -944,8 +980,20 @@ msgstr "حجم الظل"
 msgid "Shadow type"
 msgstr "نوع الظل"
 
+msgid "Show DVB player in the extensions menu"
+msgstr ""
+
+msgid "Show SubsSupport in the extensions menu"
+msgstr ""
+
+msgid "Show downloader in the extensions menu"
+msgstr ""
+
 msgid "Show expert settings"
 msgstr "عرض إعدادات الخبراء"
+
+msgid "Show settings in the extensions menu"
+msgstr ""
 
 msgid "Slovak"
 msgstr ""
@@ -963,6 +1011,9 @@ msgstr ""
 
 msgid "Sort subtitles list by"
 msgstr "قائمة فرز ملفات الترجمة حسب"
+
+msgid "Source code"
+msgstr ""
 
 msgid "Source title"
 msgstr "عنوان المصدر"
@@ -1015,16 +1066,28 @@ msgstr ""
 msgid "SubSource requires an API key"
 msgstr ""
 
-msgid "SubsSupport"
-msgstr ""
-
 msgid "SubsSupport DVB player"
 msgstr "مشغل بلج إنز الترجمة النصية على القنوات"
+
+msgid "SubsSupport appearance"
+msgstr ""
+
+msgid "SubsSupport clean up"
+msgstr ""
 
 msgid "SubsSupport downloader"
 msgstr "تحميلات بلج إنز الترجمة"
 
+msgid "SubsSupport general settings"
+msgstr ""
+
+msgid "SubsSupport playback and sync"
+msgstr ""
+
 msgid "SubsSupport providers"
+msgstr ""
+
+msgid "SubsSupport search and download"
 msgstr ""
 
 msgid "SubsSupport settings"
@@ -1239,6 +1302,9 @@ msgid "VIP member"
 msgstr ""
 
 msgid "VOB file"
+msgstr ""
+
+msgid "Version"
 msgstr ""
 
 msgid "Video filename"
