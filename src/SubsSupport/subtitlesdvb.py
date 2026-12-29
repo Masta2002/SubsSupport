@@ -7,6 +7,7 @@ from Components.ConfigList import ConfigListScreen
 from Components.Label import Label
 from Components.MenuList import MenuList
 from Components.MultiContent import MultiContentEntryText
+from Components.Sources.Boolean import Boolean
 from Components.Sources.StaticText import StaticText
 from Components.config import config, configfile
 from Screens.HelpMenu import HelpableScreen
@@ -400,17 +401,21 @@ class SubsControllerDVB(Screen, HelpableScreen):
         fontSize = scaled(22)
         rowHeight = fontSize + 10
         rowStep = rowHeight + 10
-        contentY = scaled(38)  # below the keys
+        margin = scaled(10)  # between the edge of the dark box and the texts
+        contentY = scaled(46)  # below the keys
         leftWidth = int(0.4 * windowSize[0])
         rightX = int(0.6 * windowSize[0])
-        rightWidth = int(0.4 * windowSize[0])
+        rightWidth = int(0.4 * windowSize[0]) - margin
         self.skin = """
             <screen position="%(window_x)d,%(window_y)d" size="%(window_width)d,%(window_height)d" zPosition="2" backgroundColor="transparent" flags="wfNoBorder">
+                <widget source="keysShown" render="FixedLabel" position="0,0" size="%(window_width)d,%(box_height)d" backgroundColor="#50000000" zPosition="-1">
+                    <convert type="ConditionalShowHide" />
+                </widget>
                 %(footer)s
-                <widget name="subtitle" position="0,%(left_row_0)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
-                <widget name="subtitlesTime" position="0,%(left_row_1)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
-                <widget name="subtitlesPosition" position="0,%(left_row_2)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
-                <widget name="subtitlesFps" position="0,%(left_row_3)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#6F9EF5" shadowColor="#40101010" shadowOffset="2,2" />
+                <widget name="subtitle" position="%(margin)d,%(left_row_0)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
+                <widget name="subtitlesTime" position="%(margin)d,%(left_row_1)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
+                <widget name="subtitlesPosition" position="%(margin)d,%(left_row_2)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
+                <widget name="subtitlesFps" position="%(margin)d,%(left_row_3)d" size="%(left_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#6F9EF5" shadowColor="#40101010" shadowOffset="2,2" />
                 <widget name="eventName" position="%(right_x)d,%(right_row_0)d" size="%(right_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
                 <widget name="eventTime" position="%(right_x)d,%(right_row_1)d" size="%(right_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
                 <widget name="eventDuration" position="%(right_x)d,%(right_row_2)d" size="%(right_width)d,%(row_height)d" valign="center" halign="left" font="Regular;%(font_size)d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
@@ -419,7 +424,9 @@ class SubsControllerDVB(Screen, HelpableScreen):
                 "window_y": windowPosition[1],
                 "window_width": windowSize[0],
                 "window_height": windowSize[1],
-                "footer": Footer.skin(1152, 0, ("red", "yellow", "blue"), ("5", "6", "MENU", "INFO", "OK", "EXIT"), scale=getSkinScale(), line=False),
+                "footer": Footer.skin(1152, 8, ("red", "yellow", "blue"), [(x, "keysShown") for x in ("5", "6", "MENU", "INFO", "OK", "EXIT")], scale=getSkinScale(), line=False, margin=10),
+                "box_height": contentY + rowStep * 3 + rowHeight + margin,
+                "margin": margin,
                 "font_size": fontSize,
                 "left_width": leftWidth,
                 "row_height": rowHeight,
@@ -436,6 +443,7 @@ class SubsControllerDVB(Screen, HelpableScreen):
 
         Screen.__init__(self, session)
         HelpableScreen.__init__(self)
+        self.setTitle(_("SubsSupport DVB player"))
         self.engine = engine
         self.engine.onRenderSub.append(self.onRenderSub)
         self.engine.onHideSub.append(self.onHideSub)
@@ -459,9 +467,10 @@ class SubsControllerDVB(Screen, HelpableScreen):
         self.subtitlesTimerStep = 500
         self.statusLocked = False
         self["instruction"] = Label(_("Press RED to open subtitle picker - Press OK to hide/unhide - Press MENU to open subtitle style settings - Press INFO to open help screen"))
-        self["key_red"] = StaticText(_("Subtitle picker"))
-        self["key_yellow"] = StaticText(_("Sync to event"))
-        self["key_blue"] = StaticText(_("Subtitles FPS"))
+        self["key_red"] = StaticText()
+        self["key_yellow"] = StaticText()
+        self["key_blue"] = StaticText()
+        self["keysShown"] = Boolean(False)
         self['subtitle'] = Label()
         self['subtitlesPosition'] = Label(_("Subtitles Position") + ":")
         self['subtitlesTime'] = Label(_("Subtitles Time") + ":")
@@ -616,6 +625,11 @@ class SubsControllerDVB(Screen, HelpableScreen):
             nextSub = self.engine.subsList[nextSubIdx] if nextSubIdx < len(self.engine.subsList) else None
             self.updateSubtitle(nextSub, active=False)
 
+    def showFooter(self, visible):
+        for key, text in (("key_red", _("Subtitle picker")), ("key_yellow", _("Sync to event")), ("key_blue", _("Subtitles FPS"))):
+            self[key].text = text if visible else ""
+        self["keysShown"].boolean = visible
+
     def showStatusWithTimer(self):
         self.showStatus(True)
 
@@ -628,6 +642,7 @@ class SubsControllerDVB(Screen, HelpableScreen):
         self.updateSubtitlesPosition()
         self.updateEventStatus()
         self['instruction'].visible = True
+        self.showFooter(True)
         self['subtitle'].visible = True
         self['subtitlesPosition'].visible = True
         self['subtitlesTime'].visible = True
@@ -640,6 +655,7 @@ class SubsControllerDVB(Screen, HelpableScreen):
 
     def hideStatus(self):
         self['instruction'].visible = False
+        self.showFooter(False)
         self['subtitle'].visible = False
         self['subtitlesPosition'].visible = False
         self['subtitlesTime'].visible = False

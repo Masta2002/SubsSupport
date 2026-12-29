@@ -18,9 +18,10 @@ class Footer:
 		right = width - margin
 		for key in reversed(keys):
 			name, source = key if isinstance(key, tuple) else (key, None)
-			boxWidth = 14 + 8 * len(name)
+			boxWidth = 14 + 8 * len(name) + (3 if "M" in name else 0)
 			right -= boxWidth
-			box = "%s text='%s' font='Regular;%d' halign='center' valign='center' foregroundColor='#ffffff' backgroundColor='#00505050' zPosition='2'" % (area(right, y + (height - 22) / 2, boxWidth, 22), name, 14 * scale)
+			# with a space: OpenViX translates the texts of a skin, German "OK" is "'OK'" there
+			box = "%s text='%s ' font='Regular;%d' halign='center' valign='center' foregroundColor='#ffffff' backgroundColor='#00505050' zPosition='2'" % (area(right, y + (height - 22) / 2, boxWidth, 22), name, 14 * scale)
 			parts.append("<widget source='%s' render='FixedLabel' %s>%s" % (source, box, cls.CONDITIONAL) if source else "<eLabel %s />" % box)
 			right -= 5
 		step = (right - margin) / max(len(colors), 2)
@@ -29,5 +30,5 @@ class Footer:
 			bar = "%s backgroundColor='%s' zPosition='2'" % (area(left, y + (height - 26) / 2, 5, 26), cls.COLORS[color])
 			parts.append("<eLabel %s />" % bar if labels else "<widget source='key_%s' render='FixedLabel' %s>%s" % (color, bar, cls.CONDITIONAL))
 			widget = "name='key_%s'" % color if labels else "source='key_%s' render='Label'" % color
-			parts.append("<widget %s %s font='Regular;%d' halign='left' valign='center' foregroundColor='#ffffff' transparent='1' zPosition='2' />" % (widget, area(left + 11, y, step - 15, height), 18 * scale))
+			parts.append("<widget %s %s font='Regular;%d' halign='left' valign='center' foregroundColor='#ffffff' transparent='1' zPosition='2' />" % (widget, area(left + 11, y, step - 12, height), 18 * scale))
 		return "\n".join(parts)

@@ -55,7 +55,7 @@ from Tools.Directories import SCOPE_PLUGINS, resolveFilename
 from Tools.ISO639 import LanguageCodes
 from Tools.LoadPixmap import LoadPixmap
 from Components.FileList import FileList
-from .compat import eConnectCallback
+from .compat import eConnectCallback, ListMoves
 from .footer import Footer
 from .e2_utils import downloadPage, fetch, messageCB, MyLanguageSelection, \
     Captcha, DelayMessageBox, MyConfigList, getFps, fps_float, \
@@ -75,7 +75,6 @@ from .settings import ALL_LANGUAGES_ENCODINGS, E2SettingsProvider, ENCODINGS, in
 from .seekers.utilities import SimpleLogger
 from .utils import SubsSyncStore, load
 from . import cleanup
-from .Tmdb_scraper import search_movies, movie_details
 
 from . import _, __version__
 
@@ -241,17 +240,18 @@ class SubsStatusScreen(Screen, HelpableScreen):
     def __init__(self, session, setSubsDelay, getSubsDelay, subscribeDelay, unsubscribeDelay, toNextSub, toPrevSub, setSubsFps, getSubsFps, subsDelayStepInMs=200, showDelayInMs=False):
 
         desktopSize = getDesktopSize()
-        windowSize = (0.9 * desktopSize[0], 0.15 * desktopSize[1])
+        windowSize = (0.9 * desktopSize[0], scaled(82))
         fontSize = scaled(22)
-        delaySize = (0.45 * windowSize[0], windowSize[1])
-        fpsSize = (0.45 * windowSize[0], windowSize[1])
+        margin = scaled(10)
+        delaySize = (0.5 * windowSize[0] - margin, scaled(34))
+        fpsSize = delaySize
 
         windowPos = (0.05 * desktopSize[0], 0.05 * desktopSize[0])
-        delayPos = (0, 0)
-        fpsPos = (0.55 * windowSize[0], 0)
+        delayPos = (margin, scaled(8))
+        fpsPos = (0.5 * windowSize[0], scaled(8))
 
         self.skin = """
-        <screen position="%d,%d" size="%d,%d" zPosition="5" backgroundColor="transparent" flags="wfNoBorder">
+        <screen position="%d,%d" size="%d,%d" zPosition="5" backgroundColor="#50000000" flags="wfNoBorder">
             <widget source="delay" render="Label" position="%d,%d" size="%d,%d" valign="top" halign="left" font="Regular;%d" transparent="1" foregroundColor="#ffffff" shadowColor="#40101010" shadowOffset="2,2" />
             <widget source="fps" render="Label" position="%d,%d" size="%d,%d" valign="top" halign="right" font="Regular;%d" transparent="1" foregroundColor="#6F9EF5" shadowColor="#40101010" shadowOffset="2,2" />
             %s
@@ -259,11 +259,12 @@ class SubsStatusScreen(Screen, HelpableScreen):
                 windowPos[0], windowPos[1], windowSize[0], windowSize[1],
                 delayPos[0], delayPos[1], delaySize[0], delaySize[1], fontSize,
                 fpsPos[0], fpsPos[1], fpsSize[0], fpsSize[1], fontSize,
-                Footer.skin(1152, 50, ("red", "blue"), ("OK", "EXIT"), scale=getSkinScale(), line=False)
+                Footer.skin(1152, 48, ("red", "blue"), ("OK", "EXIT"), scale=getSkinScale(), line=False, margin=10)
                 )
 
         Screen.__init__(self, session)
         HelpableScreen.__init__(self)
+        self.setTitle(_("Subtitles Delay"))
         self.setSubsDelay = setSubsDelay
         self.getSubsDelay = getSubsDelay
         self.subscribeDelay = subscribeDelay
@@ -1702,12 +1703,19 @@ class SubsEngine:
         self.removeNotifiers()
 
 
-class PanelList(MenuList):
+class PanelList(ListMoves, MenuList):
     def __init__(self, list, height=30):
         MenuList.__init__(self, list, False, eListboxPythonMultiContent)
         self.l.setItemHeight(scaled(height))
         self.l.setFont(0, gFont("Regular", scaled(20)))
         self.l.setFont(1, gFont("Regular", scaled(17)))
+
+
+class SubsFileList(ListMoves, FileList):
+	def getFilePath(self):
+		filename = self.getFilename()
+		# OpenViX has only the name of the file here, openATV the whole path
+		return os.path.join(self.getCurrentDirectory() or "", filename) if filename else None
 
 
 def PanelListEntry(name, mode):
@@ -2219,6 +2227,8 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
             self.searchTMDB()
 
     def searchTMDB(self):
+        from .Tmdb_scraper import search_movies  # Loaded when it is needed: beautifulsoup4 is only used for TMDB.
+
         def searchCB(movies):
             self.movies = movies
             self.updateMovieList()
@@ -2336,7 +2346,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
 
     def getSelectedMovie(self):
         """(movie, year, title for file names, path of its details), None without a selection"""
-        idx = self["list"].getCurrentIndex()
+        idx = self["list"].index
         if not self["list"].getCurrent() or not 0 <= idx < len(self.movies):
             return None
         movie = self.movies[idx]
@@ -2382,6 +2392,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
                 print("[TMDB] cannot read %s: %s" % (filepath, e))
                 return
         else:
+            from .Tmdb_scraper import movie_details  # Loaded when it is needed: beautifulsoup4 is only used for TMDB.
             d = movie_details(selected_movie['url'])
         merge, getYear, imagesPath = self.mergeMovieDetails, self.get_movie_year, self.imagesPath
 
@@ -2426,6 +2437,7 @@ MultiContentEntryText(pos = (120, 90), size = (850, 50), font = 2, flags = RT_HA
             if details:
                 self.displayDetails(details)
         elif 'url' in selected_movie:
+            from .Tmdb_scraper import movie_details  # Loaded when it is needed: beautifulsoup4 is only used for TMDB.
             self.watch(movie_details(selected_movie['url']), detailsCB, detailsError)
         else:
             self.session.open(MessageBox, _("No URL available for this movie."), MessageBox.TYPE_INFO)
@@ -2623,7 +2635,7 @@ class SubsChooser(Screen):
             self.videoPath = None
         videoName = ref and os.path.split(ref.getPath())[1]
         self["filename"] = StaticText(videoName)
-        self["file_list"] = FileList(defaultDir)
+        self["file_list"] = SubsFileList(defaultDir)
         keys = (("red", True, _("Choose from embedded subtitles") if self.embeddedList else _("Close")),
                 ("green", searchSupport, _("Search on TMDB")),
                 ("yellow", historySupport, _("History")),
@@ -2664,7 +2676,7 @@ class SubsChooser(Screen):
         if self['file_list'].canDescent():
             self['file_list'].descent()
         else:
-            self.close(self['file_list'].getPath(), False)
+            self.close(self['file_list'].getFilePath(), False)
 
     def checkEmbeddedSubsSelection(self, embeddedSubtitle=None):
         if embeddedSubtitle:
@@ -3775,6 +3787,8 @@ class SearchParamsHelper:
 
 
 class SubsSearchDownloadOptions(Screen, ConfigListScreen):
+    createSummary = ConfigListScreen.createSummary  # the front panel part of the skin "Setup"
+
     def __init__(self, session, subtitle, saveAs, saveTo, addLang, dPath, vPath=None):
         Screen.__init__(self, session)
         isLocal = bool(vPath and os.path.isfile(vPath))
@@ -4754,8 +4768,8 @@ class SubsSearchSettings(Screen, ConfigListScreen):
         <widget name="config" position="10,10" size="630,210" font="Regular;20" itemHeight="30" scrollbarMode="showOnDemand" />
         <eLabel position="5,228" size="640,1" backgroundColor="#999999" />
         <widget source="header_name" render="Label" position="10,234" size="200,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
-        <widget source="header_lang" render="Label" position="220,234" size="180,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
-        <widget source="header_state" render="Label" position="410,234" size="200,25" font="Regular;18" halign="right" foregroundColor="#cccccc" />
+        <widget source="header_lang" render="Label" position="220,234" size="270,25" font="Regular;18" halign="left" foregroundColor="#cccccc" />
+        <widget source="header_state" render="Label" position="500,234" size="110,25" font="Regular;18" halign="right" foregroundColor="#cccccc" />
         <eLabel position="5,262" size="640,1" backgroundColor="#999999" />
         <widget source="providers" render="Listbox" scrollbarMode="showOnDemand" position="10,268" size="630,196" zPosition="3" transparent="1" >
             <convert type="TemplatedMultiContent">
