@@ -15,7 +15,9 @@ Improved subtitle support for Enigma2: searches, downloads, shows and syncs subt
 **Key features**
 - **Downloader:** searches about 20 subtitle providers at once, unpacks zip and rar archives and loads the subtitle into the running video
 - **DVB player:** shows a subtitle file over a live TV broadcast or a recording, with sync tools; the delay is remembered per channel and event
-- **Best match:** results are ranked by how well the release name fits the playing file, optionally the best one is downloaded automatically
+- **Best match:** results are ranked by how well the release name fits the playing file (group, resolution, source, codec, edition, year, episode), hash matches first
+- **Automatic download:** optionally the best match when playback starts and no subtitle was found (Off / Ask / Automatic, with a minimum match)
+- **Autoload:** finds `video.srt` and `video.<lang>.srt` next to the video
 - **Title search:** suggestions from IMDb or OpenSubtitles.com, TMDB search with poster and details
 - **Formats:** SubRip (.srt), MicroDVD and SubViewer (.sub), ASS/SSA, WebVTT (.vtt), with detection of the encoding
 - **Clean up:** removes notes for the hearing impaired, speaker names, tags and advertising from a subtitle file
@@ -61,6 +63,7 @@ Package: `enigma2-plugin-extensions-subssupport`
     <td>
       <a href="https://github.com/oe-alliance-plugins/SubsSupport/tags"><img alt="Latest version" src="https://img.shields.io/github/v/tag/oe-alliance-plugins/SubsSupport?label=Latest%20version&color=darkviolet"></a>
       <a href="https://github.com/oe-alliance-plugins/SubsSupport/releases/latest"><img alt="Release date" src="https://img.shields.io/github/release-date/oe-alliance-plugins/SubsSupport?label=From&color=darkviolet"></a>
+      <a href="https://github.com/oe-alliance-plugins/SubsSupport/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/oe-alliance-plugins/SubsSupport/total.svg?label=Downloads"></a>
     </td>
   </tr>
   <tr>
@@ -69,6 +72,7 @@ Package: `enigma2-plugin-extensions-subssupport`
       <a href="https://github.com/oe-alliance-plugins/SubsSupport/commits"><img alt="Last commit" src="https://img.shields.io/github/last-commit/oe-alliance-plugins/SubsSupport"></a>
       <a href="https://github.com/oe-alliance-plugins/SubsSupport/commits"><img alt="Commits per year" src="https://img.shields.io/github/commit-activity/y/oe-alliance-plugins/SubsSupport.svg?label=commits%2Fyear"></a>
       <a href="https://github.com/oe-alliance-plugins/SubsSupport/commits"><img alt="Commits per month" src="https://img.shields.io/github/commit-activity/m/oe-alliance-plugins/SubsSupport.svg?label=commits%2Fmonth"></a>
+      <a href="https://github.com/oe-alliance-plugins/SubsSupport/commits"><img alt="Commits per week" src="https://img.shields.io/github/commit-activity/w/oe-alliance-plugins/SubsSupport.svg?label=commits%2Fweek"></a>
       <a href="https://github.com/oe-alliance-plugins/SubsSupport/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/oe-alliance-plugins/SubsSupport?style=flat"></a>
     </td>
   </tr>
@@ -87,6 +91,8 @@ Package: `enigma2-plugin-extensions-subssupport`
       <a href="LICENSE.txt"><img alt="License GPLv2" src="https://img.shields.io/badge/License-GPLv2-blue.svg"></a>
       <img alt="Platform Enigma2" src="https://img.shields.io/badge/Platform-Enigma2-orange.svg">
       <a href="https://python.org"><img alt="Python 3" src="https://img.shields.io/badge/Python-3.x-darkviolet.svg?style=flat"></a>
+      <img alt="Top language" src="https://img.shields.io/github/languages/top/oe-alliance-plugins/SubsSupport?style=flat">
+      <img alt="Architectures" src="https://img.shields.io/badge/arch-ARM%20%7C%20MIPS-lightgrey.svg">
     </td>
   </tr>
 </table>
@@ -130,7 +136,7 @@ API keys and logins are entered in *SubsSupport settings* > *Providers* or in th
 | 🟡 **YELLOW** | History           | list of the downloaded subtitles                                     |
 | 🔵 **BLUE**   | Settings          | search and provider settings (API keys, logins, Test login)          |
 | ⚙️ **MENU**   | Context menu      | details of the selected subtitle incl. match score                   |
-| ℹ️ **INFO**   | Event info        | TMDB info for the current event (needs the tmdb plugin)              |
+| ℹ️ **INFO**   | Event info        | TMDB info for the current event (tmdb plugin or the own TMDB search) |
 | 🆗 **OK**     | Download          | download the selected subtitle and load it                           |
 | ❌ **EXIT**   | Back              | cancel the search or close the screen                                |
 
@@ -152,6 +158,24 @@ API keys and logins are entered in *SubsSupport settings* > *Providers* or in th
 
 ---
 
+### 🛠️ Installation
+
+On openATV and the other OE-Alliance images the plugin is in the feed:
+
+```
+opkg update
+opkg install enigma2-plugin-extensions-subssupport
+```
+
+Runtime packages (installed with the plugin):
+
+- python3-requests, python3-beautifulsoup4 (providers)
+- python3-rarfile and unrar (rar archives)
+- python3-twisted-web, python3-pyopenssl, python3-service-identity (HTTPS in the GUI: TMDB, suggestions, translation)
+- optional: python3-charset-normalizer (or python3-chardet) for the encoding detection
+
+---
+
 ### 🧪 Tests
 
 ```
@@ -160,6 +184,18 @@ python3 -m unittest discover -p "test_*.py"
 ```
 
 Tests against the live provider sites only run with `SUBSSUPPORT_LIVE=1`.
+
+---
+
+### 🌍 Translations
+
+The texts are in `src/SubsSupport/locale/<lang>.po`. `updatepot.sh` in the same folder regenerates `SubsSupport.pot` and merges it into every language. New texts show up in English until someone translates them.
+
+---
+
+### 🏷️ Releases
+
+The version is only set in `src/SubsSupport/__init__.py` (`__version__`). Raise it: after the push to main the commit is tagged with the version. All versions are listed in [CHANGES.md](CHANGES.md).
 
 ---
 
@@ -181,6 +217,7 @@ This plugin is released under GPLv2. See [LICENSE](https://www.gnu.org/licenses/
 - [**popking159**](https://github.com/popking159/ssupport): new providers, ASS parser, DVB player features, SRT clean up
 
 **Special thanks**
+- [flag-icons](https://github.com/lipis/flag-icons) (MIT) for the flags
 - All contributors and testers
 - Open source community
 - Enigma2 developers
